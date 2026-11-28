@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/engine_client.dart';
 import '../../shared/models/api_models.dart';
+import '../../shared/theme/app_theme.dart';
+import '../../shared/widgets/surface_panel.dart';
 import '../environments/environment_editor_dialog.dart';
 import '../request_editor/request_builder_panel.dart';
 import '../request_editor/request_draft.dart';
@@ -17,11 +19,13 @@ class WorkbenchScreen extends StatefulWidget {
     required this.client,
     this.isEngineRecovering = false,
     this.onRestartEngine,
+    this.onToggleTheme,
   });
 
   final EngineClient client;
   final bool isEngineRecovering;
   final VoidCallback? onRestartEngine;
+  final VoidCallback? onToggleTheme;
 
   @override
   State<WorkbenchScreen> createState() => _WorkbenchScreenState();
@@ -455,139 +459,161 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: _sidebarWidth,
-            child: WorkspacePanel(
-              collections: _collections,
-              environments: _environments,
-              selectedEnvironment: _selectedEnvironment,
-              selectedRequestPath: _selectedRequestPath,
-              dirtyRequestPaths: _dirtyDraftsByPath.keys.toSet(),
-              history: _history,
-              selectedHistoryId: _selectedHistoryId,
-              isLoading: _isLoadingWorkspace,
-              errorMessage: _workspaceError,
-              onEnvironmentChanged: (env) =>
-                  setState(() => _selectedEnvironment = env),
-              onEditEnvironment: _openEnvironmentEditor,
-              onReload: () => _loadWorkspace(reload: true),
-              onSelectRequest: _selectRequest,
-              onNewRequest: _startNewRequest,
-              onSelectHistory: _selectHistoryEntry,
-              onClearHistory: _clearHistory,
-            ),
-          ),
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragUpdate: (details) {
-                setState(() {
-                  _sidebarWidth = (_sidebarWidth + details.delta.dx).clamp(
-                    220.0,
-                    440.0,
-                  );
-                });
-              },
-              child: VerticalDivider(
-                width: 5,
-                thickness: 1,
-                color: theme.colorScheme.outlineVariant,
+      body: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: _sidebarWidth,
+              child: SurfacePanel(
+                child: WorkspacePanel(
+                    collections: _collections,
+                    environments: _environments,
+                    selectedEnvironment: _selectedEnvironment,
+                    selectedRequestPath: _selectedRequestPath,
+                    dirtyRequestPaths: _dirtyDraftsByPath.keys.toSet(),
+                    history: _history,
+                    selectedHistoryId: _selectedHistoryId,
+                    isLoading: _isLoadingWorkspace,
+                    errorMessage: _workspaceError,
+                    onEnvironmentChanged: (env) =>
+                        setState(() => _selectedEnvironment = env),
+                    onEditEnvironment: _openEnvironmentEditor,
+                    onToggleTheme: widget.onToggleTheme,
+                    onReload: () => _loadWorkspace(reload: true),
+                    onSelectRequest: _selectRequest,
+                    onNewRequest: _startNewRequest,
+                    onSelectHistory: _selectHistoryEntry,
+                    onClearHistory: _clearHistory,
+                  ),
+                ),
               ),
-            ),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final totalHeight = constraints.maxHeight;
-                const dividerHeight = 6.0;
-                final usableHeight = (totalHeight - dividerHeight).clamp(
-                  200.0,
-                  double.infinity,
-                );
-                final topHeight = (usableHeight * _editorRatio).clamp(
-                  180.0,
-                  (usableHeight - 160.0).clamp(180.0, usableHeight),
-                );
-                final bottomHeight = usableHeight - topHeight;
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: topHeight,
-                      child: RequestBuilderPanel(
-                        draft: _draft,
-                        activeEnvironment: _selectedEnvironment,
-                        isSending: _isSending,
-                        isDirty: _isCurrentDraftDirty,
-                        isSaving: _isSavingRequest,
-                        onChanged: _updateDraft,
-                        onSend: _sendRequest,
-                        onSave: _saveCurrentRequest,
+              MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragUpdate: (details) {
+                    setState(() {
+                      _sidebarWidth = (_sidebarWidth + details.delta.dx).clamp(
+                        220.0,
+                        440.0,
+                      );
+                    });
+                  },
+                  child: SizedBox(
+                    width: 14,
+                    child: Center(
+                      child: Container(
+                        width: 4,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: context.clay.panelBorderStrong,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
-                    MouseRegion(
-                      cursor: SystemMouseCursors.resizeRow,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onVerticalDragUpdate: (details) {
-                          if (usableHeight <= 0) return;
-                          setState(() {
-                            _editorRatio =
-                                (_editorRatio + details.delta.dy / usableHeight)
-                                    .clamp(0.28, 0.72);
-                          });
-                        },
-                        child: Container(
-                          height: dividerHeight,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerLow,
-                            border: Border.symmetric(
-                              horizontal: BorderSide(
-                                color: theme.colorScheme.outlineVariant,
-                              ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final totalHeight = constraints.maxHeight;
+                    const dividerHeight = 14.0;
+                    final usableHeight = (totalHeight - dividerHeight).clamp(
+                      0.0,
+                      double.infinity,
+                    );
+                    final minTop = usableHeight < 340
+                        ? usableHeight * 0.45
+                        : 160.0;
+                    final minBottom = usableHeight < 340
+                        ? usableHeight * 0.35
+                        : 140.0;
+                    final maxTop = (usableHeight - minBottom).clamp(
+                      minTop,
+                      usableHeight,
+                    );
+                    final topHeight = (usableHeight * _editorRatio).clamp(
+                      minTop,
+                      maxTop,
+                    );
+                    final bottomHeight = (usableHeight - topHeight).clamp(
+                      0.0,
+                      usableHeight,
+                    );
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          height: topHeight,
+                          child: SurfacePanel(
+                            child: RequestBuilderPanel(
+                              draft: _draft,
+                              activeEnvironment: _selectedEnvironment,
+                              isSending: _isSending,
+                              isDirty: _isCurrentDraftDirty,
+                              isSaving: _isSavingRequest,
+                              onChanged: _updateDraft,
+                              onSend: _sendRequest,
+                              onSave: _saveCurrentRequest,
                             ),
                           ),
-                          child: Center(
-                            child: Container(
-                              width: 36,
-                              height: 2,
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.outlineVariant,
-                                borderRadius: BorderRadius.circular(2),
+                        ),
+                        MouseRegion(
+                          cursor: SystemMouseCursors.resizeRow,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onVerticalDragUpdate: (details) {
+                              if (usableHeight <= 0) return;
+                              setState(() {
+                                _editorRatio =
+                                    (_editorRatio +
+                                            details.delta.dy / usableHeight)
+                                        .clamp(0.28, 0.72);
+                              });
+                            },
+                            child: SizedBox(
+                              height: dividerHeight,
+                              child: Center(
+                                child: Container(
+                                  width: 42,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: context.clay.panelBorderStrong,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    SizedBox(
-                      height: bottomHeight,
-                      child: ResponseViewerPanel(
-                        response: _response,
-                        isLoading: _isSending,
-                        error: _executeError,
-                        isEngineRecovering: widget.isEngineRecovering,
-                        onRetry: _draft.url.trim().isEmpty
-                            ? null
-                            : _sendRequest,
-                        onRestartEngine: widget.onRestartEngine,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+                        SizedBox(
+                          height: bottomHeight,
+                          child: SurfacePanel(
+                            child: ResponseViewerPanel(
+                              response: _response,
+                              isLoading: _isSending,
+                              error: _executeError,
+                              isEngineRecovering: widget.isEngineRecovering,
+                              onRetry: _draft.url.trim().isEmpty
+                                  ? null
+                                  : _sendRequest,
+                              onRestartEngine: widget.onRestartEngine,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ),
+      );
   }
 }

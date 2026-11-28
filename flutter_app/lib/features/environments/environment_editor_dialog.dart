@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/engine_client.dart';
 import '../../shared/models/api_models.dart';
+import '../../shared/theme/app_theme.dart';
 
 class EnvironmentEditorDialog extends StatefulWidget {
   const EnvironmentEditorDialog({
@@ -174,15 +175,15 @@ class _EnvironmentEditorDialogState extends State<EnvironmentEditorDialog> {
               key: const Key('env-dirty-badge'),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFFB45309).withValues(alpha: 0.14),
+                color: context.clay.warningInk.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
+              child: Text(
                 'Unsaved',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFFB45309),
+                  color: context.clay.warningInk,
                 ),
               ),
             ),
@@ -327,12 +328,12 @@ class _EnvironmentEditorDialogState extends State<EnvironmentEditorDialog> {
               ? null
               : _handleSave,
           icon: _isSaving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: theme.colorScheme.onPrimary,
                   ),
                 )
               : const Icon(Icons.save_outlined, size: 16),

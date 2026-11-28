@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../shared/models/api_models.dart';
+import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/method_badge.dart';
 import 'request_draft.dart';
 
@@ -39,6 +40,7 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
   late final TextEditingController _bodyController;
   late final TextEditingController _timeoutController;
   String? _jsonError;
+  bool _sendHovered = false;
 
   @override
   void initState() {
@@ -156,327 +158,398 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
     final draft = widget.draft;
     final urlVariables = draft.urlVariables;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Text(
-                      draft.name != null && draft.name!.trim().isNotEmpty
-                          ? draft.name!
-                          : 'Untitled Request',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compactHeight = constraints.maxHeight < 290;
+        final tabSection = TabBarView(
+          controller: _tabController,
+          children: [
+            _KeyValueEditorTab(
+              rows: draft.params,
+              emptyMessage: 'No query parameters configured.',
+              addLabel: 'Add Param',
+              keyHint: 'Param key',
+              valueHint: 'Param value (supports {{VAR}})',
+              rowKeyPrefix: 'param',
+              onAdd: () => _addKeyValueRow(
+                (d) => d.params,
+                (d, next) => d.copyWith(params: next),
+              ),
+              onUpdate: (index, item) => _updateKeyValueRow(
+                (d) => d.params,
+                index,
+                item,
+                (d, next) => d.copyWith(params: next),
+              ),
+              onRemove: (index) => _removeKeyValueRow(
+                (d) => d.params,
+                index,
+                (d, next) => d.copyWith(params: next),
+              ),
+            ),
+            _KeyValueEditorTab(
+              rows: draft.headers,
+              emptyMessage: 'No custom headers configured.',
+              addLabel: 'Add Header',
+              keyHint: 'Header name',
+              valueHint: 'Header value (supports {{VAR}})',
+              rowKeyPrefix: 'header',
+              onAdd: () => _addKeyValueRow(
+                (d) => d.headers,
+                (d, next) => d.copyWith(headers: next),
+              ),
+              onUpdate: (index, item) => _updateKeyValueRow(
+                (d) => d.headers,
+                index,
+                item,
+                (d, next) => d.copyWith(headers: next),
+              ),
+              onRemove: (index) => _removeKeyValueRow(
+                (d) => d.headers,
+                index,
+                (d, next) => d.copyWith(headers: next),
+              ),
+            ),
+            _buildBodyTab(context),
+            _buildOptionsTab(context),
+          ],
+        );
+
+        final content = Column(
+          mainAxisSize: compactHeight ? MainAxisSize.min : MainAxisSize.max,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  draft.name != null &&
+                                          draft.name!.trim().isNotEmpty
+                                      ? draft.name!
+                                      : 'Untitled Request',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (draft.id != null && draft.id!.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    draft.id!,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontFamily: 'monospace',
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (widget.isDirty) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  key: const Key('request-dirty-badge'),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: context.clay.warningInk.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: context.clay.warningInk.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        size: 7,
+                                        color: context.clay.warningInk,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Unsaved',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.clay.warningInk,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          key: const Key('save-request-button'),
+                          onPressed:
+                              widget.isSaving ||
+                                  draft.url.trim().isEmpty ||
+                                  !widget.isDirty
+                              ? null
+                              : widget.onSave,
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          icon: widget.isSaving
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save_outlined, size: 16),
+                          label: Text(widget.isSaving ? 'Saving...' : 'Save'),
+                        ),
+                      ],
                     ),
-                    if (draft.id != null && draft.id!.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          draft.id!,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontFamily: 'monospace',
+                  ),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 128,
+                        child: DropdownButtonFormField<String>(
+                          key: const Key('method-dropdown'),
+                          initialValue: draft.method,
+                          isExpanded: true,
+                          borderRadius: BorderRadius.circular(16),
+                          dropdownColor: context.clay.dropdownSurface,
+                          elevation: 6,
+                          icon: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 20,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-                        ),
-                      ),
-                    ],
-                    if (widget.isDirty) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        key: const Key('request-dirty-badge'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFB45309).withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFFB45309).withValues(alpha: 0.35),
+                          decoration: const InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
                           ),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.circle,
-                              size: 7,
-                              color: Color(0xFFB45309),
-                            ),
-                            SizedBox(width: 5),
-                            Text(
-                              'Unsaved',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFFB45309),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    OutlinedButton.icon(
-                      key: const Key('save-request-button'),
-                      onPressed:
-                          widget.isSaving ||
-                              draft.url.trim().isEmpty ||
-                              !widget.isDirty
-                          ? null
-                          : widget.onSave,
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      icon: widget.isSaving
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.save_outlined, size: 16),
-                      label: Text(widget.isSaving ? 'Saving...' : 'Save'),
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 124,
-                    child: DropdownButtonFormField<String>(
-                      key: const Key('method-dropdown'),
-                      initialValue: draft.method,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 11,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        filled: true,
-                        fillColor: theme.colorScheme.surfaceContainerLowest,
-                      ),
-                      items: [
-                        for (final method in kSupportedHttpMethods)
-                          DropdownMenuItem<String>(
-                            value: method,
-                            child: Text(
-                              method,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontWeight: FontWeight.w700,
-                                color: httpMethodColor(
+                          items: [
+                            for (final method in kSupportedHttpMethods)
+                              DropdownMenuItem<String>(
+                                value: method,
+                                child: Text(
                                   method,
-                                  theme.colorScheme,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w700,
+                                    color: httpMethodColor(
+                                      method,
+                                      theme.colorScheme,
+                                      clay: context.clay,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                          onChanged: widget.isSending
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    widget.onChanged(
+                                      (d) => d.copyWith(method: value),
+                                    );
+                                  }
+                                },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('url-input'),
+                          controller: _urlController,
+                          enabled: !widget.isSending,
+                          onSubmitted: (_) => widget.onSend(),
+                          onChanged: (value) =>
+                              widget.onChanged((d) => d.copyWith(url: value)),
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 13.5,
+                          ),
+                          decoration: InputDecoration(
+                            hintText:
+                                'https://api.example.com/v1/users or {{BASE_URL}}/users',
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            suffixIcon: Tooltip(
+                              message:
+                                  'Supports environment placeholders like {{BASE_URL}}',
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: Text(
+                                    '{{VAR}}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontFamily: 'monospace',
+                                      fontWeight: FontWeight.w700,
+                                      color: urlVariables.isNotEmpty
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                      ],
-                      onChanged: widget.isSending
-                          ? null
-                          : (value) {
-                              if (value != null) {
-                                widget.onChanged(
-                                  (d) => d.copyWith(method: value),
-                                );
-                              }
-                            },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      key: const Key('url-input'),
-                      controller: _urlController,
-                      enabled: !widget.isSending,
-                      onSubmitted: (_) => widget.onSend(),
-                      onChanged: (value) =>
-                          widget.onChanged((d) => d.copyWith(url: value)),
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 13.5,
+                        ),
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'https://api.example.com/v1/users or {{BASE_URL}}/users',
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        filled: true,
-                        fillColor: theme.colorScheme.surfaceContainerLowest,
-                        suffixIcon: Tooltip(
-                          message:
-                              'Supports environment placeholders like {{BASE_URL}}',
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Center(
-                              widthFactor: 1,
-                              child: Text(
-                                '{{VAR}}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.w700,
-                                  color: urlVariables.isNotEmpty
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurfaceVariant,
-                                ),
+                      const SizedBox(width: 8),
+                      MouseRegion(
+                        onEnter: (_) => setState(() => _sendHovered = true),
+                        onExit: (_) => setState(() => _sendHovered = false),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOut,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow:
+                                widget.isSending || draft.url.trim().isEmpty
+                                ? null
+                                : [
+                                    BoxShadow(
+                                      color: _sendHovered
+                                          ? AppPalette.softPink.withValues(
+                                              alpha: 0.45,
+                                            )
+                                          : context.clay.clayShadow,
+                                      offset: const Offset(3, 5),
+                                      blurRadius: _sendHovered ? 14 : 10,
+                                    ),
+                                  ],
+                          ),
+                          child: FilledButton.icon(
+                            key: const Key('send-button'),
+                            onPressed:
+                                widget.isSending || draft.url.trim().isEmpty
+                                ? null
+                                : widget.onSend,
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 14,
                               ),
+                              side: BorderSide(
+                                color:
+                                    widget.isSending || draft.url.trim().isEmpty
+                                    ? context.clay.panelBorder
+                                    : _sendHovered
+                                    ? AppPalette.softPink
+                                    : context.clay.sendBorder,
+                                width: 2,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            icon: widget.isSending
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.send, size: 16),
+                            label: Text(
+                              widget.isSending ? 'Sending...' : 'Send',
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    key: const Key('send-button'),
-                    onPressed: widget.isSending || draft.url.trim().isEmpty
-                        ? null
-                        : widget.onSend,
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    icon: widget.isSending
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.send, size: 17),
-                    label: Text(widget.isSending ? 'Sending...' : 'Send'),
+                  const SizedBox(height: 6),
+                  _VariableHintBar(
+                    variables: urlVariables,
+                    activeEnvironment: widget.activeEnvironment,
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              _VariableHintBar(
-                variables: urlVariables,
-                activeEnvironment: widget.activeEnvironment,
-              ),
-            ],
-          ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: theme.colorScheme.outlineVariant),
             ),
-          ),
-          child: TabBar(
-            controller: _tabController,
-            tabAlignment: TabAlignment.start,
-            isScrollable: true,
-            tabs: [
-              Tab(
-                text: draft.activeParamCount > 0
-                    ? 'Params (${draft.activeParamCount})'
-                    : 'Params',
-              ),
-              Tab(
-                text: draft.activeHeaderCount > 0
-                    ? 'Headers (${draft.activeHeaderCount})'
-                    : 'Headers',
-              ),
-              Tab(
-                text: draft.bodyMode == RequestBodyMode.none
-                    ? 'Body'
-                    : 'Body (${draft.bodyMode.name})',
-              ),
-              const Tab(text: 'Options'),
-            ],
-          ),
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _KeyValueEditorTab(
-                rows: draft.params,
-                emptyMessage: 'No query parameters configured.',
-                addLabel: 'Add Param',
-                keyHint: 'Param key',
-                valueHint: 'Param value (supports {{VAR}})',
-                rowKeyPrefix: 'param',
-                onAdd: () => _addKeyValueRow(
-                  (d) => d.params,
-                  (d, next) => d.copyWith(params: next),
-                ),
-                onUpdate: (index, item) => _updateKeyValueRow(
-                  (d) => d.params,
-                  index,
-                  item,
-                  (d, next) => d.copyWith(params: next),
-                ),
-                onRemove: (index) => _removeKeyValueRow(
-                  (d) => d.params,
-                  index,
-                  (d, next) => d.copyWith(params: next),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: theme.colorScheme.outlineVariant),
                 ),
               ),
-              _KeyValueEditorTab(
-                rows: draft.headers,
-                emptyMessage: 'No custom headers configured.',
-                addLabel: 'Add Header',
-                keyHint: 'Header name',
-                valueHint: 'Header value (supports {{VAR}})',
-                rowKeyPrefix: 'header',
-                onAdd: () => _addKeyValueRow(
-                  (d) => d.headers,
-                  (d, next) => d.copyWith(headers: next),
-                ),
-                onUpdate: (index, item) => _updateKeyValueRow(
-                  (d) => d.headers,
-                  index,
-                  item,
-                  (d, next) => d.copyWith(headers: next),
-                ),
-                onRemove: (index) => _removeKeyValueRow(
-                  (d) => d.headers,
-                  index,
-                  (d, next) => d.copyWith(headers: next),
-                ),
+              child: TabBar(
+                controller: _tabController,
+                tabAlignment: TabAlignment.start,
+                isScrollable: true,
+                tabs: [
+                  Tab(
+                    text: draft.activeParamCount > 0
+                        ? 'Params (${draft.activeParamCount})'
+                        : 'Params',
+                  ),
+                  Tab(
+                    text: draft.activeHeaderCount > 0
+                        ? 'Headers (${draft.activeHeaderCount})'
+                        : 'Headers',
+                  ),
+                  Tab(
+                    text: draft.bodyMode == RequestBodyMode.none
+                        ? 'Body'
+                        : 'Body (${draft.bodyMode.name})',
+                  ),
+                  const Tab(text: 'Options'),
+                ],
               ),
-              _buildBodyTab(context),
-              _buildOptionsTab(context),
-            ],
-          ),
-        ),
-      ],
+            ),
+            if (compactHeight)
+              SizedBox(height: 180, child: tabSection)
+            else
+              Expanded(child: tabSection),
+          ],
+        );
+
+        if (compactHeight) {
+          return SingleChildScrollView(child: content);
+        }
+        return content;
+      },
     );
   }
 

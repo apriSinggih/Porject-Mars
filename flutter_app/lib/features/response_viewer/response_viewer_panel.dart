@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/engine_client.dart';
 import '../../shared/models/api_models.dart';
+import '../../shared/theme/app_theme.dart';
 
 class ResponseViewerPanel extends StatefulWidget {
   const ResponseViewerPanel({
@@ -149,18 +150,21 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
           const LinearProgressIndicator(key: Key('response-loading-indicator')),
           Expanded(
             child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Executing request via Go engine...',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Executing request via Go engine...',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -177,7 +181,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
           ),
           Expanded(
             child: Center(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -331,7 +335,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
     final response = widget.response;
     if (response == null) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -361,82 +365,96 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
     );
     final bodySize = _effectiveBodySize(response);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _StatusBadge(
-                      status: response.status,
-                      statusText: response.statusText,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compactHeight = constraints.maxHeight < 290;
+        final tabSection = TabBarView(
+          controller: _tabController,
+          children: [
+            _buildBodyTab(context, response),
+            _buildHeadersTab(context, response.headers),
+          ],
+        );
+
+        final content = Column(
+          mainAxisSize: compactHeight ? MainAxisSize.min : MainAxisSize.max,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _StatusBadge(
+                          status: response.status,
+                          statusText: response.statusText,
+                        ),
+                        _MetricSummaryChip(
+                          icon: Icons.timer_outlined,
+                          label: 'Total',
+                          value: _formatMs(response.timingMetrics.totalMs),
+                        ),
+                        _MetricSummaryChip(
+                          icon: Icons.data_usage_outlined,
+                          label: 'Size',
+                          value: _formatBytes(bodySize),
+                        ),
+                      ],
                     ),
-                    _MetricSummaryChip(
-                      icon: Icons.timer_outlined,
-                      label: 'Total',
-                      value: _formatMs(response.timingMetrics.totalMs),
-                    ),
-                    _MetricSummaryChip(
-                      icon: Icons.data_usage_outlined,
-                      label: 'Size',
-                      value: _formatBytes(bodySize),
-                    ),
-                  ],
-                ),
-              ),
-              OutlinedButton.icon(
-                key: const Key('copy-response-summary-button'),
-                onPressed: () => _copyToClipboard(
-                  _buildSummaryText(response),
-                  'Status & timing copied to clipboard',
-                ),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
                   ),
-                ),
-                icon: const Icon(Icons.copy_all_outlined, size: 15),
-                label: const Text('Copy Summary'),
+                  OutlinedButton.icon(
+                    key: const Key('copy-response-summary-button'),
+                    onPressed: () => _copyToClipboard(
+                      _buildSummaryText(response),
+                      'Status & timing copied to clipboard',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    ),
+                    icon: const Icon(Icons.copy_all_outlined, size: 15),
+                    label: const Text('Copy Summary'),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-        _TimingBreakdownBar(metrics: response.timingMetrics),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: theme.colorScheme.outlineVariant),
             ),
-          ),
-          child: TabBar(
-            controller: _tabController,
-            tabAlignment: TabAlignment.start,
-            isScrollable: true,
-            tabs: [
-              const Tab(text: 'Response Body'),
-              Tab(text: 'Response Headers ($headerCount)'),
-            ],
-          ),
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildBodyTab(context, response),
-              _buildHeadersTab(context, response.headers),
-            ],
-          ),
-        ),
-      ],
+            _TimingBreakdownBar(metrics: response.timingMetrics),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+              ),
+              child: TabBar(
+                controller: _tabController,
+                tabAlignment: TabAlignment.start,
+                isScrollable: true,
+                tabs: [
+                  const Tab(text: 'Response Body'),
+                  Tab(text: 'Response Headers ($headerCount)'),
+                ],
+              ),
+            ),
+            if (compactHeight)
+              SizedBox(height: 180, child: tabSection)
+            else
+              Expanded(child: tabSection),
+          ],
+        );
+
+        if (compactHeight) {
+          return SingleChildScrollView(child: content);
+        }
+        return content;
+      },
     );
   }
 
@@ -462,49 +480,60 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SegmentedButton<bool>(
-                key: const Key('response-body-format-toggle'),
-                segments: [
-                  ButtonSegment(
-                    value: true,
-                    enabled: _cachedFormattedJson != null || _isJsonBody,
-                    label: const Text('Pretty JSON'),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SegmentedButton<bool>(
+                    key: const Key('response-body-format-toggle'),
+                    segments: [
+                      ButtonSegment(
+                        value: true,
+                        enabled: _cachedFormattedJson != null || _isJsonBody,
+                        label: const Text('Pretty JSON'),
+                      ),
+                      const ButtonSegment(value: false, label: Text('Raw')),
+                    ],
+                    selected: {_preferFormatted && _cachedFormattedJson != null},
+                    onSelectionChanged: (selection) {
+                      final wantPretty = selection.first;
+                      setState(() {
+                        if (wantPretty &&
+                            _cachedFormattedJson == null &&
+                            isLargeForPretty) {
+                          _forcePrettyPrint = true;
+                          _recomputeBodyCache(resetOverrides: false);
+                        }
+                        _preferFormatted = wantPretty;
+                      });
+                    },
                   ),
-                  const ButtonSegment(value: false, label: Text('Raw')),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      _isJsonBody ? 'JSON' : 'TEXT',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ],
-                selected: {_preferFormatted && _cachedFormattedJson != null},
-                onSelectionChanged: (selection) {
-                  final wantPretty = selection.first;
-                  setState(() {
-                    if (wantPretty &&
-                        _cachedFormattedJson == null &&
-                        isLargeForPretty) {
-                      _forcePrettyPrint = true;
-                      _recomputeBodyCache(resetOverrides: false);
-                    }
-                    _preferFormatted = wantPretty;
-                  });
-                },
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  _isJsonBody ? 'JSON' : 'TEXT',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const Spacer(),
               OutlinedButton.icon(
                 key: const Key('copy-response-body-button'),
                 onPressed: fullDisplayText.isEmpty
@@ -814,10 +843,10 @@ class _LargeResponseBanner extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFB45309).withValues(alpha: 0.12),
+        color: AppPalette.warning.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: const Color(0xFFB45309).withValues(alpha: 0.35),
+          color: AppPalette.warning.withValues(alpha: 0.35),
         ),
       ),
       child: Wrap(
@@ -828,7 +857,7 @@ class _LargeResponseBanner extends StatelessWidget {
           const Icon(
             Icons.warning_amber_rounded,
             size: 16,
-            color: Color(0xFFB45309),
+            color: AppPalette.warning,
           ),
           Text(
             parts.join(' '),
@@ -871,21 +900,29 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final clay = context.clay;
     final color = switch (status) {
-      >= 200 && < 300 => const Color(0xFF15803D),
-      >= 300 && < 400 => const Color(0xFF1D4ED8),
-      >= 400 && < 500 => const Color(0xFFB45309),
+      >= 200 && < 300 => clay.successInk,
+      >= 300 && < 400 => clay.infoInk,
+      >= 400 && < 500 => clay.warningInk,
       _ => Theme.of(context).colorScheme.error,
     };
 
     final label = statusText.isEmpty ? '$status' : '$status $statusText';
     return Container(
       key: const Key('response-status-badge'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.40), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: clay.clayShadow,
+            offset: const Offset(2, 3),
+            blurRadius: 8,
+          ),
+        ],
       ),
       child: Text(
         label,
@@ -949,15 +986,14 @@ class _TimingBreakdownBar extends StatelessWidget {
 
   final TimingMetricsDto metrics;
 
-  static const _dnsColor = Color(0xFF0284C7);
-  static const _tcpColor = Color(0xFF7C3AED);
-  static const _tlsColor = Color(0xFFDB2777);
-  static const _waitColor = Color(0xFFD97706);
-  static const _transferColor = Color(0xFF059669);
+  static const _dnsColor = AppPalette.blue;
+  static const _tcpColor = AppPalette.lavender;
+  static const _tlsColor = AppPalette.softPink;
+  static const _waitColor = AppPalette.orange;
+  static const _transferColor = AppPalette.mint;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final waitMs = (metrics.ttfbMs -
             metrics.dnsLookupMs -
             metrics.tcpConnectionMs -
@@ -972,14 +1008,22 @@ class _TimingBreakdownBar extends StatelessWidget {
       (label: 'Transfer', ms: metrics.contentTransferMs, color: _transferColor),
     ].where((s) => s.ms > 0).toList();
 
+    final clay = context.clay;
     return Container(
       key: const Key('timing-breakdown-bar'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        color: clay.panelElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: clay.panelBorder, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: clay.clayShadow,
+            offset: const Offset(2, 4),
+            blurRadius: 10,
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

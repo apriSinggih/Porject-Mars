@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/models/api_models.dart';
+import '../../shared/theme/app_theme.dart';
 
 class EnvironmentSelector extends StatelessWidget {
   const EnvironmentSelector({
@@ -10,6 +11,7 @@ class EnvironmentSelector extends StatelessWidget {
     required this.onChanged,
     required this.onReload,
     required this.onEditEnvironment,
+    this.onToggleTheme,
     this.isLoading = false,
   });
 
@@ -18,11 +20,14 @@ class EnvironmentSelector extends StatelessWidget {
   final ValueChanged<String?> onChanged;
   final VoidCallback onReload;
   final VoidCallback onEditEnvironment;
+  final VoidCallback? onToggleTheme;
   final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final clay = context.clay;
+    final isDark = theme.brightness == Brightness.dark;
     final names = environments.map((env) => env.name).toList();
     final effectiveSelection =
         selectedEnvironment != null && names.contains(selectedEnvironment)
@@ -57,6 +62,21 @@ class EnvironmentSelector extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onToggleTheme != null)
+                IconButton(
+                  key: const Key('toggle-theme-button'),
+                  tooltip: isDark
+                      ? 'Switch to Light Mode'
+                      : 'Switch to Dark Mode',
+                  onPressed: onToggleTheme,
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 17,
+                  icon: Icon(
+                    isDark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                  ),
+                ),
               IconButton(
                 key: const Key('edit-environment-button'),
                 tooltip: effectiveSelection == null
@@ -93,26 +113,59 @@ class EnvironmentSelector extends StatelessWidget {
             initialValue: effectiveSelection,
             isExpanded: true,
             isDense: true,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 9,
+            borderRadius: BorderRadius.circular(16),
+            dropdownColor: clay.dropdownSurface,
+            elevation: 6,
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            decoration: const InputDecoration(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
               ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              filled: true,
-              fillColor: theme.colorScheme.surfaceContainerLowest,
             ),
             items: [
-              const DropdownMenuItem<String?>(
+              DropdownMenuItem<String?>(
                 value: null,
-                child: Text('No Environment', overflow: TextOverflow.ellipsis),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.layers_clear_outlined,
+                      size: 15,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'No Environment',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               for (final env in environments)
                 DropdownMenuItem<String?>(
                   value: env.name,
-                  child: Text(env.name, overflow: TextOverflow.ellipsis),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppPalette.mint,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(env.name, overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
                 ),
             ],
             onChanged: isLoading ? null : onChanged,

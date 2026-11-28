@@ -6,6 +6,8 @@ import 'core/engine_client.dart';
 import 'core/engine_config.dart';
 import 'core/engine_process.dart';
 import 'features/workspace/workbench_screen.dart';
+import 'shared/theme/app_theme.dart';
+import 'shared/widgets/surface_panel.dart';
 
 void main() {
   runApp(const MarsApp());
@@ -24,6 +26,7 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
   Object? _startupError;
   EngineClient? _client;
   bool _isRecovering = false;
+  ThemeMode _themeMode = ThemeMode.light;
 
   @override
   void initState() {
@@ -99,22 +102,27 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void _toggleTheme() {
+    setState(() {
+      _themeMode =
+          _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E)),
-    );
-
     return MaterialApp(
       title: 'Mars API',
       debugShowCheckedModeBanner: false,
-      theme: theme,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: _themeMode,
       home: _client != null
           ? WorkbenchScreen(
               client: _client!,
               isEngineRecovering: _isRecovering,
               onRestartEngine: () => unawaited(_restartEngine()),
+              onToggleTheme: _toggleTheme,
             )
           : _EngineStartupScreen(
               status: _status,
@@ -140,52 +148,97 @@ class _EngineStartupScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Mars API')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: 520),
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (error == null) ...[
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      ),
-                      const SizedBox(width: 12),
-                    ] else ...[
-                      Icon(Icons.error_outline, color: theme.colorScheme.error),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Text(status, style: theme.textTheme.titleLarge),
+            child: SurfacePanel(
+              elevated: true,
+              padding: const EdgeInsets.all(26),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppPalette.softPink.withValues(alpha: 0.40),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color(0xFFE699B4),
+                            width: 1.5,
+                          ),
+                        ),
+                          child: const Text(
+                            'MARS',
+                            style: TextStyle(
+                              color: AppPalette.pinkInk,
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Local API Client',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        if (error == null) ...[
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          ),
+                          const SizedBox(width: 12),
+                        ] else ...[
+                          Icon(
+                            Icons.error_outline,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: Text(
+                            status,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (error != null) ...[
+                      const SizedBox(height: 12),
+                      SelectableText(
+                        error.toString(),
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                      const SizedBox(height: 18),
+                      FilledButton.icon(
+                        onPressed: onRetry,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Retry Startup'),
+                      ),
+                    ],
                   ],
                 ),
-                if (error != null) ...[
-                  const SizedBox(height: 12),
-                  SelectableText(
-                    error.toString(),
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Retry Startup'),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

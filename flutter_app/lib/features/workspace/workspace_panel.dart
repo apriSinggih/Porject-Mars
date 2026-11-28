@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/models/api_models.dart';
+import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/method_badge.dart';
 import '../environments/environment_selector.dart';
 import 'execution_history.dart';
@@ -19,6 +20,7 @@ class WorkspacePanel extends StatefulWidget {
     required this.errorMessage,
     required this.onEnvironmentChanged,
     required this.onEditEnvironment,
+    this.onToggleTheme,
     required this.onReload,
     required this.onSelectRequest,
     required this.onNewRequest,
@@ -37,6 +39,7 @@ class WorkspacePanel extends StatefulWidget {
   final String? errorMessage;
   final ValueChanged<String?> onEnvironmentChanged;
   final VoidCallback onEditEnvironment;
+  final VoidCallback? onToggleTheme;
   final VoidCallback onReload;
   final ValueChanged<WorkspaceNodeDto> onSelectRequest;
   final VoidCallback onNewRequest;
@@ -78,16 +81,15 @@ class _WorkspacePanelState extends State<WorkspacePanel>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      color: theme.colorScheme.surfaceContainerLow,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           EnvironmentSelector(
             environments: widget.environments,
             selectedEnvironment: widget.selectedEnvironment,
             onChanged: widget.onEnvironmentChanged,
             onEditEnvironment: widget.onEditEnvironment,
+            onToggleTheme: widget.onToggleTheme,
             onReload: widget.onReload,
             isLoading: widget.isLoading,
           ),
@@ -157,7 +159,6 @@ class _WorkspacePanelState extends State<WorkspacePanel>
             ),
           ),
         ],
-      ),
     );
   }
 
@@ -234,7 +235,7 @@ class _WorkspacePanelState extends State<WorkspacePanel>
 
     if (widget.isLoading && widget.collections.isEmpty) {
       return const Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -249,31 +250,34 @@ class _WorkspacePanelState extends State<WorkspacePanel>
     }
 
     if (widget.errorMessage != null && widget.collections.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error_outline,
-              color: theme.colorScheme.error,
-              size: 28,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.errorMessage!,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline,
                 color: theme.colorScheme.error,
+                size: 28,
               ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: widget.onReload,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('Retry'),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                widget.errorMessage!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: widget.onReload,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -427,7 +431,7 @@ class _CollectionHeader extends StatelessWidget {
   }
 }
 
-class _FolderTile extends StatelessWidget {
+class _FolderTile extends StatefulWidget {
   const _FolderTile({
     required this.node,
     required this.depth,
@@ -441,46 +445,71 @@ class _FolderTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_FolderTile> createState() => _FolderTileState();
+}
+
+class _FolderTileState extends State<_FolderTile> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(6),
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(6.0 + depth * 14, 6, 8, 6),
-        child: Row(
-          children: [
-            Icon(
-              isExpanded
-                  ? Icons.keyboard_arrow_down
-                  : Icons.keyboard_arrow_right,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 2),
-            Icon(
-              isExpanded ? Icons.folder_open_outlined : Icons.folder_outlined,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                node.name,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+    final isDark = theme.brightness == Brightness.dark;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: _hovered
+              ? AppPalette.softPink.withValues(alpha: isDark ? 0.12 : 0.20)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          hoverColor: Colors.transparent,
+          onTap: widget.onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(6.0 + widget.depth * 14, 6, 8, 6),
+            child: Row(
+              children: [
+                Icon(
+                  widget.isExpanded
+                      ? Icons.keyboard_arrow_down
+                      : Icons.keyboard_arrow_right,
+                  size: 16,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                overflow: TextOverflow.ellipsis,
-              ),
+                const SizedBox(width: 2),
+                Icon(
+                  widget.isExpanded
+                      ? Icons.folder_open_outlined
+                      : Icons.folder_outlined,
+                  size: 16,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    widget.node.name,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _RequestTile extends StatelessWidget {
+class _RequestTile extends StatefulWidget {
   const _RequestTile({
     required this.node,
     required this.depth,
@@ -496,46 +525,87 @@ class _RequestTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_RequestTile> createState() => _RequestTileState();
+}
+
+class _RequestTileState extends State<_RequestTile> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final method = node.method ?? node.request?.method ?? 'GET';
+    final clay = context.clay;
+    final isDark = theme.brightness == Brightness.dark;
+    final method = widget.node.method ?? widget.node.request?.method ?? 'GET';
 
-    return Material(
-      color: isSelected
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.65)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(6),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(10.0 + depth * 14, 6, 8, 6),
-          child: Row(
-            children: [
-              HttpMethodBadge(method: method, compact: true),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  node.name,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: isSelected
-                        ? theme.colorScheme.onPrimaryContainer
-                        : theme.colorScheme.onSurface,
+    final bgColor = widget.isSelected
+        ? clay.panelElevated
+        : _hovered
+        ? AppPalette.softPink.withValues(alpha: isDark ? 0.14 : 0.22)
+        : Colors.transparent;
+    final borderColor = widget.isSelected
+        ? (_hovered ? AppPalette.softPink : clay.panelBorder)
+        : (_hovered
+              ? AppPalette.softPink.withValues(alpha: 0.55)
+              : Colors.transparent);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 2),
+          boxShadow: widget.isSelected || _hovered
+              ? [
+                  BoxShadow(
+                    color: _hovered && !widget.isSelected
+                        ? AppPalette.softPink.withValues(alpha: 0.18)
+                        : clay.clayShadow,
+                    offset: const Offset(2, 4),
+                    blurRadius: 8,
                   ),
-                  overflow: TextOverflow.ellipsis,
+                ]
+              : null,
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          hoverColor: Colors.transparent,
+          onTap: widget.onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(10.0 + widget.depth * 14, 7, 10, 7),
+            child: Row(
+              children: [
+                HttpMethodBadge(method: method, compact: true),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.node.name,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: widget.isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: widget.isSelected
+                          ? theme.colorScheme.onPrimaryContainer
+                          : theme.colorScheme.onSurface,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-                if (isDirty)
+                if (widget.isDirty)
                   Tooltip(
                     message: 'Unsaved changes',
                     child: Container(
-                      key: Key('dirty-dot-${node.path}'),
+                      key: Key('dirty-dot-${widget.node.path}'),
                       width: 8,
                       height: 8,
                       margin: const EdgeInsets.only(left: 6),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFB45309),
+                      decoration: BoxDecoration(
+                        color: clay.warningInk,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -544,11 +614,12 @@ class _RequestTile extends StatelessWidget {
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
   }
+}
 
-class _HistoryTile extends StatelessWidget {
+class _HistoryTile extends StatefulWidget {
   const _HistoryTile({
     required this.entry,
     required this.isSelected,
@@ -560,9 +631,19 @@ class _HistoryTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_HistoryTile> createState() => _HistoryTileState();
+}
+
+class _HistoryTileState extends State<_HistoryTile> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final statusColor = _statusColor(entry.statusCode, theme.colorScheme);
+    final clay = context.clay;
+    final isDark = theme.brightness == Brightness.dark;
+    final entry = widget.entry;
+    final statusColor = _statusColor(entry.statusCode, theme.colorScheme, clay);
     final statusLabel = entry.statusCode != null ? '${entry.statusCode}' : 'ERR';
     final durationLabel = entry.durationMs == null
         ? '—'
@@ -570,25 +651,37 @@ class _HistoryTile extends StatelessWidget {
         ? '${entry.durationMs!.toStringAsFixed(2)} ms'
         : '${entry.durationMs!.toStringAsFixed(1)} ms';
 
-    return Material(
-      color: isSelected
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.65)
-          : theme.colorScheme.surfaceContainerLowest,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        key: Key('history-entry-${entry.id}'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isSelected
-                  ? theme.colorScheme.primary.withValues(alpha: 0.45)
-                  : theme.colorScheme.outlineVariant,
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: Key('history-entry-${entry.id}'),
+          borderRadius: BorderRadius.circular(12),
+          hoverColor: Colors.transparent,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: widget.isSelected
+                  ? theme.colorScheme.primaryContainer.withValues(alpha: 0.65)
+                  : _hovered
+                  ? AppPalette.softPink.withValues(alpha: isDark ? 0.14 : 0.22)
+                  : theme.colorScheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _hovered
+                    ? AppPalette.softPink.withValues(alpha: 0.65)
+                    : widget.isSelected
+                    ? theme.colorScheme.primary.withValues(alpha: 0.45)
+                    : theme.colorScheme.outlineVariant,
+                width: 1.5,
+              ),
             ),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -668,15 +761,16 @@ class _HistoryTile extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 
-  Color _statusColor(int? status, ColorScheme scheme) {
+  Color _statusColor(int? status, ColorScheme scheme, AppClayColors clay) {
     if (status == null) return scheme.error;
     return switch (status) {
-      >= 200 && < 300 => const Color(0xFF15803D),
-      >= 300 && < 400 => const Color(0xFF1D4ED8),
-      >= 400 && < 500 => const Color(0xFFB45309),
+      >= 200 && < 300 => clay.successInk,
+      >= 300 && < 400 => clay.infoInk,
+      >= 400 && < 500 => clay.warningInk,
       _ => scheme.error,
     };
   }

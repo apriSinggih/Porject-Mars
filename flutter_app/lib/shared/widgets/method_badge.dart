@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 const List<String> kSupportedHttpMethods = [
   'GET',
   'POST',
@@ -8,12 +10,16 @@ const List<String> kSupportedHttpMethods = [
   'DELETE',
 ];
 
-Color httpMethodColor(String method, ColorScheme scheme) {
+Color httpMethodColor(
+  String method,
+  ColorScheme scheme, {
+  AppClayColors? clay,
+}) {
   return switch (method.toUpperCase()) {
-    'GET' => const Color(0xFF15803D),
-    'POST' => const Color(0xFFB45309),
-    'PUT' => const Color(0xFF1D4ED8),
-    'PATCH' => const Color(0xFF7E22CE),
+    'GET' => clay?.successInk ?? AppPalette.success,
+    'POST' => clay?.warningInk ?? AppPalette.warning,
+    'PUT' => clay?.infoInk ?? AppPalette.info,
+    'PATCH' => clay?.pinkInk ?? AppPalette.pinkInk,
     'DELETE' => scheme.error,
     _ => scheme.onSurfaceVariant,
   };
@@ -32,7 +38,11 @@ class HttpMethodBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final normalized = method.trim().isEmpty ? 'GET' : method.toUpperCase();
-    final color = httpMethodColor(normalized, Theme.of(context).colorScheme);
+    final color = httpMethodColor(
+      normalized,
+      Theme.of(context).colorScheme,
+      clay: context.clay,
+    );
 
     return Container(
       constraints: BoxConstraints(minWidth: compact ? 44 : 54),
@@ -41,9 +51,9 @@ class HttpMethodBadge extends StatelessWidget {
         vertical: compact ? 2 : 3,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
       ),
       child: Text(
         normalized,

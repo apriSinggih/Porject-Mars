@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mars_flutter_app/core/engine_client.dart';
 import 'package:mars_flutter_app/features/workspace/workbench_screen.dart';
 import 'package:mars_flutter_app/shared/models/api_models.dart';
+import 'package:mars_flutter_app/shared/theme/app_theme.dart';
 
 class _FakeEngineClient extends EngineClient {
   _FakeEngineClient() : super(port: 8080, sessionToken: 'widget-token');
@@ -505,4 +506,65 @@ void main() {
       expect(find.byKey(const Key('history-entry-exec-1')), findsNothing);
     },
   );
+
+  testWidgets('renders without bottom overflow at compact desktop height', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(960, 440));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(useMaterial3: true),
+        home: WorkbenchScreen(client: client),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Get User'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('send-button')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('200 OK'), findsOneWidget);
+  });
+
+  testWidgets('toggles between light and dark clay themes cleanly', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    var mode = ThemeMode.light;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          return MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            home: WorkbenchScreen(
+              client: client,
+              onToggleTheme: () => setState(() {
+                mode = mode == ThemeMode.dark
+                    ? ThemeMode.light
+                    : ThemeMode.dark;
+              }),
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('toggle-theme-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+    expect(mode, ThemeMode.dark);
+    expect(tester.takeException(), isNull);
+  });
 }
