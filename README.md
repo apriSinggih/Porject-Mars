@@ -10,3 +10,8 @@ random token when neither is provided and print it at startup. Non-development
 builds require an explicitly configured token; set the release version at build
 time with `-ldflags "-X mars/go_engine/internal/api.Version=1.0.0"` to disable
 development-mode token generation.
+
+Run the engine with `--workspace <path>`. The default `--port 0` asks the OS for
+an available port; the engine prints `{"status":"ready","port":<port>}` to
+stdout after binding. It shuts down gracefully on `SIGINT`/`SIGTERM` and when
+its parent process exits.

@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -165,12 +166,35 @@ func TestStartRequiresSessionToken(t *testing.T) {
 
 func TestServerBindsToLoopback(t *testing.T) {
 	server := NewServer(0, "", testSessionToken)
-	host, _, err := net.SplitHostPort(server.addr)
+	listener, err := server.Listen()
 	if err != nil {
-		t.Fatalf("parse server address %q: %v", server.addr, err)
+		t.Fatalf("Listen() error = %v", err)
+	}
+	defer listener.Close()
+
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatalf("listener address type = %T, want *net.TCPAddr", listener.Addr())
+	}
+	if addr.Port == 0 {
+		t.Fatal("listener port = 0, want OS-assigned ephemeral port")
+	}
+	host, _, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		t.Fatalf("parse listener address %q: %v", listener.Addr(), err)
 	}
 	if host != "127.0.0.1" {
 		t.Fatalf("server host = %q, want 127.0.0.1", host)
+	}
+}
+
+func TestServeRejectsNonLoopbackListener(t *testing.T) {
+	listener := listenerWithAddr{
+		addr: &net.TCPAddr{IP: net.IPv4zero, Port: 12345},
+	}
+	err := NewServer(0, "", testSessionToken).Serve(listener)
+	if err == nil || err.Error() != "listener must be bound to 127.0.0.1" {
+		t.Fatalf("Serve() error = %v, want non-loopback listener error", err)
 	}
 }
 
@@ -186,6 +210,22 @@ func TestGenerateSessionToken(t *testing.T) {
 	if len(first) != 43 || first == second || strings.ContainsAny(first, "+/=") {
 		t.Errorf("generated token is not a unique URL-safe 256-bit token: %q / %q", first, second)
 	}
+}
+
+type listenerWithAddr struct {
+	addr net.Addr
+}
+
+func (l listenerWithAddr) Accept() (net.Conn, error) {
+	return nil, errors.New("unexpected Accept")
+}
+
+func (listenerWithAddr) Close() error {
+	return nil
+}
+
+func (l listenerWithAddr) Addr() net.Addr {
+	return l.addr
 }
 
 func createWorkspace(t *testing.T, baseURL string) string {

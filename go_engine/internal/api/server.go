@@ -62,15 +62,37 @@ func NewServer(port int, workspace, token string) *Server {
 
 // Start binds to 127.0.0.1 and begins serving requests.
 func (s *Server) Start() error {
-	if len(strings.Fields(s.token)) != 1 {
-		return fmt.Errorf("session token is required and must not contain whitespace")
-	}
-	ln, err := net.Listen("tcp", s.addr)
+	ln, err := s.Listen()
 	if err != nil {
 		return err
 	}
-	log.Printf("listening on http://%s", ln.Addr().String())
-	return s.httpServer.Serve(ln)
+	return s.Serve(ln)
+}
+
+// Listen creates the loopback listener without starting the HTTP server.
+func (s *Server) Listen() (net.Listener, error) {
+	if len(strings.Fields(s.token)) != 1 {
+		return nil, fmt.Errorf("session token is required and must not contain whitespace")
+	}
+	return net.Listen("tcp", s.addr)
+}
+
+// Serve serves HTTP requests using listener.
+func (s *Server) Serve(listener net.Listener) error {
+	if listener == nil {
+		return fmt.Errorf("listener is required")
+	}
+	if len(strings.Fields(s.token)) != 1 {
+		_ = listener.Close()
+		return fmt.Errorf("session token is required and must not contain whitespace")
+	}
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok || !addr.IP.Equal(net.IPv4(127, 0, 0, 1)) {
+		_ = listener.Close()
+		return fmt.Errorf("listener must be bound to 127.0.0.1")
+	}
+	log.Printf("listening on http://%s", listener.Addr().String())
+	return s.httpServer.Serve(listener)
 }
 
 // GenerateSessionToken returns a cryptographically random URL-safe token.
