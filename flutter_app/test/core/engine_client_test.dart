@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,17 +10,29 @@ void main() {
   late HttpServer server;
   late EngineClient client;
   String? authorization;
+  String? healthAuthorization;
   JsonMap? executePayload;
+  Future<void> Function(HttpRequest request)? customHandler;
 
   setUp(() async {
     authorization = null;
+    healthAuthorization = null;
     executePayload = null;
+    customHandler = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
+      if (customHandler != null) {
+        await customHandler!(request);
+        return;
+      }
+
       final response = request.response;
       response.headers.contentType = ContentType.json;
       switch (request.uri.path) {
         case '/health':
+          healthAuthorization = request.headers.value(
+            HttpHeaders.authorizationHeader,
+          );
           response.write(
             jsonEncode({'status': 'ok', 'version': 'dev', 'workspace': '/tmp'}),
           );
@@ -35,8 +48,48 @@ void main() {
                 'collections': [
                   {
                     'name': 'Sample API',
+                    'description': 'Local collection',
+                    'schema_version': '1',
+                    'request_tree': [
+                      {
+                        'type': 'folder',
+                        'name': 'users',
+                        'path': 'requests/users',
+                        'children': [
+                          {
+                            'type': 'request',
+                            'name': 'Get User',
+                            'path': 'requests/users/get-user.yaml',
+                            'request_id': 'get-user',
+                            'method': 'GET',
+                          },
+                        ],
+                      },
+                    ],
+                    'environments': [
+                      {'name': 'local', 'schema_version': '1'},
+                    ],
+                  },
+                ],
+              },
+            }),
+          );
+          break;
+        case '/api/workspace/reload':
+          authorization = request.headers.value(
+            HttpHeaders.authorizationHeader,
+          );
+          response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'collections': [
+                  {
+                    'name': 'Reloaded API',
                     'request_tree': [],
-                    'environments': [],
+                    'environments': [
+                      {'name': 'staging', 'schema_version': '1'},
+                    ],
                   },
                 ],
               },
@@ -54,16 +107,32 @@ void main() {
               'data': {
                 'status': 200,
                 'status_text': 'OK',
-                'headers': {},
-                'body': 'ok',
-                'body_size_bytes': 2,
-                'timing_metrics': {'total_ms': 4.5},
+                'headers': {
+                  'Content-Type': ['application/json'],
+                },
+                'body': '{"ok":true}',
+                'body_size_bytes': 11,
+                'timing_metrics': {
+                  'total_ms': 4.5,
+                  'dns_lookup_ms': 0.5,
+                  'tcp_connection_ms': 1.0,
+                  'tls_handshake_ms': 0.0,
+                  'ttfb_ms': 3.0,
+                  'server_processing_ms': 1.5,
+                  'content_transfer_ms': 1.5,
+                },
               },
             }),
           );
           break;
         default:
           response.statusCode = HttpStatus.notFound;
+          response.write(
+            jsonEncode({
+              'success': false,
+              'error': {'code': 'not_found', 'message': 'route not found'},
+            }),
+          );
       }
       await response.close();
     });
@@ -77,9 +146,20 @@ void main() {
 
   test('health is public and workspace uses the bearer token', () async {
     expect((await client.health()).status, 'ok');
+    expect(healthAuthorization, isNull);
 
     final workspace = await client.workspace();
-    expect(workspace.data?.collections.single.name, 'Sample API');
+    final collection = workspace.data!.collections.single;
+    expect(collection.name, 'Sample API');
+    expect(collection.requestTree.single.children.single.requestId, 'get-user');
+    expect(collection.environments.single.name, 'local');
+    expect(authorization, 'Bearer test-token');
+  });
+
+  test('reloadWorkspace posts with bearer token and parses workspace', () async {
+    final reloaded = await client.reloadWorkspace();
+    expect(reloaded.data?.collections.single.name, 'Reloaded API');
+    expect(reloaded.data?.collections.single.environments.single.name, 'staging');
     expect(authorization, 'Bearer test-token');
   });
 
@@ -92,9 +172,197 @@ void main() {
     );
 
     expect(result.data?.status, 200);
+    expect(result.data?.headers['Content-Type'], ['application/json']);
     expect(result.data?.timingMetrics.totalMs, 4.5);
     expect(authorization, 'Bearer test-token');
     expect(executePayload?['environment'], 'local');
     expect(executePayload?['request']['method'], 'GET');
+  });
+
+  test('rejects /api/* requests when session token is empty', () async {
+    final unauthenticated = EngineClient(port: server.port, sessionToken: '  ');
+    addTearDown(() => unauthenticated.close(force: true));
+
+    await expectLater(
+      unauthenticated.workspace(),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.unauthorized)
+            .having((e) => e.statusCode, 'statusCode', HttpStatus.unauthorized)
+            .having((e) => e.errorCode, 'errorCode', 'missing_token'),
+      ),
+    );
+  });
+
+  test('maps 401 unauthorized response to EngineClientException', () async {
+    customHandler = (request) async {
+      request.response.statusCode = HttpStatus.unauthorized;
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          'success': false,
+          'error': {
+            'code': 'unauthorized',
+            'message': 'missing or invalid bearer token',
+          },
+        }),
+      );
+      await request.response.close();
+    };
+
+    await expectLater(
+      client.workspace(),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.unauthorized)
+            .having((e) => e.statusCode, 'statusCode', HttpStatus.unauthorized)
+            .having((e) => e.errorCode, 'errorCode', 'unauthorized')
+            .having((e) => e.message, 'message', 'missing or invalid bearer token'),
+      ),
+    );
+  });
+
+  test('maps 4xx JSON error response to clientError', () async {
+    customHandler = (request) async {
+      request.response.statusCode = HttpStatus.badRequest;
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          'success': false,
+          'error': {
+            'code': 'environment_not_found',
+            'message': 'environment "prod" was not found',
+          },
+        }),
+      );
+      await request.response.close();
+    };
+
+    await expectLater(
+      client.execute(
+        const ExecuteRequestDto(requestId: 'get-user', environment: 'prod'),
+      ),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.clientError)
+            .having((e) => e.statusCode, 'statusCode', HttpStatus.badRequest)
+            .having((e) => e.errorCode, 'errorCode', 'environment_not_found')
+            .having(
+              (e) => e.message,
+              'message',
+              'environment "prod" was not found',
+            ),
+      ),
+    );
+  });
+
+  test('maps 5xx JSON error response to serverError', () async {
+    customHandler = (request) async {
+      request.response.statusCode = HttpStatus.badGateway;
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          'success': false,
+          'error': {
+            'code': 'execution_failed',
+            'message': 'dial tcp 127.0.0.1:9999: connect: connection refused',
+          },
+        }),
+      );
+      await request.response.close();
+    };
+
+    await expectLater(
+      client.execute(
+        const ExecuteRequestDto(
+          request: RequestDto(method: 'GET', url: 'http://127.0.0.1:9999'),
+        ),
+      ),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.serverError)
+            .having((e) => e.statusCode, 'statusCode', HttpStatus.badGateway)
+            .having((e) => e.errorCode, 'errorCode', 'execution_failed'),
+      ),
+    );
+  });
+
+  test('handles plain-text 500 error without raw FormatException', () async {
+    customHandler = (request) async {
+      request.response.statusCode = HttpStatus.internalServerError;
+      request.response.headers.contentType = ContentType.text;
+      request.response.write('internal error');
+      await request.response.close();
+    };
+
+    await expectLater(
+      client.workspace(),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.serverError)
+            .having(
+              (e) => e.statusCode,
+              'statusCode',
+              HttpStatus.internalServerError,
+            )
+            .having((e) => e.message, 'message', contains('internal error')),
+      ),
+    );
+  });
+
+  test('maps invalid JSON on 200 OK to invalidResponse', () async {
+    customHandler = (request) async {
+      request.response.statusCode = HttpStatus.ok;
+      request.response.headers.contentType = ContentType.json;
+      request.response.write('not-json');
+      await request.response.close();
+    };
+
+    await expectLater(
+      client.workspace(),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.invalidResponse),
+      ),
+    );
+  });
+
+  test('maps unreachable local engine to transient network error', () async {
+    final closedPort = server.port;
+    await server.close(force: true);
+
+    await expectLater(
+      client.workspace(),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.network)
+            .having((e) => e.isTransient, 'isTransient', isTrue)
+            .having(
+              (e) => e.message,
+              'message',
+              contains('127.0.0.1:$closedPort'),
+            ),
+      ),
+    );
+  });
+
+  test('maps slow response to transient timeout error', () async {
+    final completer = Completer<void>();
+    addTearDown(() {
+      if (!completer.isCompleted) completer.complete();
+    });
+    customHandler = (request) async {
+      await completer.future;
+      await request.response.close();
+    };
+
+    await expectLater(
+      client.workspace(timeout: const Duration(milliseconds: 50)),
+      throwsA(
+        isA<EngineClientException>()
+            .having((e) => e.type, 'type', EngineErrorType.timeout)
+            .having((e) => e.isTransient, 'isTransient', isTrue),
+      ),
+    );
   });
 }

@@ -1,7 +1,49 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import '../shared/models/api_models.dart';
+
+enum EngineErrorType {
+  network,
+  timeout,
+  unauthorized,
+  clientError,
+  serverError,
+  invalidResponse,
+}
+
+class EngineClientException implements Exception {
+  const EngineClientException({
+    required this.type,
+    required this.message,
+    this.statusCode,
+    this.errorCode,
+    this.cause,
+  });
+
+  final EngineErrorType type;
+  final String message;
+  final int? statusCode;
+  final String? errorCode;
+  final Object? cause;
+
+  bool get isTransient =>
+      type == EngineErrorType.network || type == EngineErrorType.timeout;
+
+  @override
+  String toString() {
+    final buffer = StringBuffer('EngineClientException(${type.name}');
+    if (statusCode != null) {
+      buffer.write(', status=$statusCode');
+    }
+    if (errorCode != null && errorCode!.isNotEmpty) {
+      buffer.write(', code=$errorCode');
+    }
+    buffer.write('): $message');
+    return buffer.toString();
+  }
+}
 
 class EngineClient {
   // Keep the bearer token private while exposing a named constructor argument.
@@ -9,42 +51,55 @@ class EngineClient {
     required int port,
     required String sessionToken,
     HttpClient? httpClient,
-  })
-    : _baseUri = Uri(scheme: 'http', host: '127.0.0.1', port: port),
-      _token = sessionToken,
-      _client = httpClient ?? HttpClient();
+    this.requestTimeout = const Duration(seconds: 30),
+  }) : _baseUri = _buildBaseUri(port),
+       _token = sessionToken.trim(),
+       _client = httpClient ?? HttpClient();
 
   final Uri _baseUri;
   final String _token;
   final HttpClient _client;
+  final Duration requestTimeout;
 
-  Future<HealthResponseDto> health() async {
-    final json = await _request('GET', '/health');
-    return HealthResponseDto.fromJson(json);
+  static Uri _buildBaseUri(int port) {
+    if (port < 1 || port > 65535) {
+      throw RangeError.range(port, 1, 65535, 'port');
+    }
+    return Uri(scheme: 'http', host: '127.0.0.1', port: port);
   }
 
-  Future<ApiResponseDto<WorkspaceDto>> workspace() async {
-    final json = await _request('GET', '/api/workspace', authenticate: true);
-    return ApiResponseDto.fromJson(json, WorkspaceDto.fromJson);
+  Future<HealthResponseDto> health({Duration? timeout}) async {
+    final json = await _request('GET', '/health', timeout: timeout);
+    return _decodeModel(json, HealthResponseDto.fromJson);
   }
 
-  Future<ApiResponseDto<WorkspaceDto>> reloadWorkspace() async {
+  Future<ApiResponseDto<WorkspaceDto>> workspace({Duration? timeout}) async {
+    final json = await _request('GET', '/api/workspace', timeout: timeout);
+    return _decodeEnvelope(json, WorkspaceDto.fromJson);
+  }
+
+  Future<ApiResponseDto<WorkspaceDto>> reloadWorkspace({
+    Duration? timeout,
+  }) async {
     final json = await _request(
       'POST',
       '/api/workspace/reload',
-      authenticate: true,
+      timeout: timeout,
     );
-    return ApiResponseDto.fromJson(json, WorkspaceDto.fromJson);
+    return _decodeEnvelope(json, WorkspaceDto.fromJson);
   }
 
-  Future<ApiResponseDto<ResponseDto>> execute(ExecuteRequestDto payload) async {
+  Future<ApiResponseDto<ResponseDto>> execute(
+    ExecuteRequestDto payload, {
+    Duration? timeout,
+  }) async {
     final json = await _request(
       'POST',
       '/api/execute',
       body: payload.toJson(),
-      authenticate: true,
+      timeout: timeout,
     );
-    return ApiResponseDto.fromJson(json, ResponseDto.fromJson);
+    return _decodeEnvelope(json, ResponseDto.fromJson);
   }
 
   void close({bool force = false}) {
@@ -55,23 +110,212 @@ class EngineClient {
     String method,
     String path, {
     Object? body,
-    bool authenticate = false,
+    Duration? timeout,
+  }) async {
+    final requiresAuth = path.startsWith('/api/');
+    if (requiresAuth && _token.isEmpty) {
+      throw const EngineClientException(
+        type: EngineErrorType.unauthorized,
+        statusCode: HttpStatus.unauthorized,
+        errorCode: 'missing_token',
+        message:
+            'Session token is missing. Restart the Go engine to establish a new session.',
+      );
+    }
+
+    final effectiveTimeout = timeout ?? requestTimeout;
+
+    try {
+      return await _sendRequest(
+        method,
+        path,
+        body: body,
+        requiresAuth: requiresAuth,
+      ).timeout(effectiveTimeout);
+    } on EngineClientException {
+      rethrow;
+    } on TimeoutException catch (error) {
+      throw EngineClientException(
+        type: EngineErrorType.timeout,
+        message:
+            'Request to local Go engine timed out after ${effectiveTimeout.inMilliseconds}ms.',
+        cause: error,
+      );
+    } on SocketException catch (error) {
+      throw EngineClientException(
+        type: EngineErrorType.network,
+        message:
+            'Cannot connect to local Go engine at ${_baseUri.host}:${_baseUri.port}. Ensure the engine is running.',
+        cause: error,
+      );
+    } on HttpException catch (error) {
+      throw EngineClientException(
+        type: EngineErrorType.network,
+        message: 'HTTP communication error with local Go engine: ${error.message}',
+        cause: error,
+      );
+    } on HandshakeException catch (error) {
+      throw EngineClientException(
+        type: EngineErrorType.network,
+        message: 'Connection error with local Go engine: ${error.message}',
+        cause: error,
+      );
+    }
+  }
+
+  Future<JsonMap> _sendRequest(
+    String method,
+    String path, {
+    required bool requiresAuth,
+    Object? body,
   }) async {
     final request = await _client.openUrl(method, _baseUri.resolve(path));
-    request.headers.contentType = ContentType.json;
-    if (authenticate) {
+    request.headers.set(HttpHeaders.acceptHeader, ContentType.json.mimeType);
+    if (requiresAuth) {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
     }
     if (body != null) {
-      request.write(jsonEncode(body));
+      final encoded = utf8.encode(jsonEncode(body));
+      request.headers.contentType = ContentType.json;
+      request.headers.contentLength = encoded.length;
+      request.add(encoded);
     }
 
     final response = await request.close();
-    final responseText = await response.transform(utf8.decoder).join();
-    final decoded = jsonDecode(responseText);
-    if (decoded is! JsonMap) {
-      throw const FormatException('Expected an API response JSON object');
+    final responseText = await response
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
+    final statusCode = response.statusCode;
+
+    JsonMap? decoded;
+    Object? parseError;
+    final trimmed = responseText.trim();
+    if (trimmed.isNotEmpty) {
+      try {
+        final raw = jsonDecode(trimmed);
+        if (raw is JsonMap) {
+          decoded = raw;
+        } else {
+          parseError = const FormatException(
+            'Expected an API response JSON object',
+          );
+        }
+      } on FormatException catch (error) {
+        parseError = error;
+      }
     }
+
+    if (statusCode >= 400) {
+      throw _buildHttpError(
+        statusCode: statusCode,
+        reasonPhrase: response.reasonPhrase,
+        decoded: decoded,
+        rawBody: trimmed,
+      );
+    }
+
+    if (statusCode < 200 || statusCode >= 300) {
+      throw EngineClientException(
+        type: EngineErrorType.invalidResponse,
+        statusCode: statusCode,
+        message: 'Unexpected HTTP status $statusCode from local Go engine.',
+      );
+    }
+
+    if (decoded == null) {
+      throw EngineClientException(
+        type: EngineErrorType.invalidResponse,
+        statusCode: statusCode,
+        message: 'Local Go engine returned an invalid JSON response.',
+        cause: parseError,
+      );
+    }
+
     return decoded;
+  }
+
+  EngineClientException _buildHttpError({
+    required int statusCode,
+    required String reasonPhrase,
+    required JsonMap? decoded,
+    required String rawBody,
+  }) {
+    final type = switch (statusCode) {
+      HttpStatus.unauthorized => EngineErrorType.unauthorized,
+      >= 400 && < 500 => EngineErrorType.clientError,
+      _ => EngineErrorType.serverError,
+    };
+
+    ApiErrorDto? apiError;
+    final rawError = decoded?['error'];
+    if (rawError is JsonMap) {
+      apiError = ApiErrorDto.fromJson(rawError);
+    }
+
+    final message = switch (apiError) {
+      final err? when err.message.trim().isNotEmpty => err.message.trim(),
+      _ when rawBody.isNotEmpty =>
+        'Engine returned HTTP $statusCode: ${_truncate(rawBody, 240)}',
+      _ =>
+        'Engine returned HTTP $statusCode'
+            '${reasonPhrase.isEmpty ? '.' : ' ($reasonPhrase).'}',
+    };
+
+    return EngineClientException(
+      type: type,
+      statusCode: statusCode,
+      errorCode: apiError?.code.isNotEmpty == true ? apiError!.code : null,
+      message: message,
+    );
+  }
+
+  ApiResponseDto<T> _decodeEnvelope<T>(
+    JsonMap json,
+    T Function(JsonMap) decodeData,
+  ) {
+    final envelope = _decodeModel(
+      json,
+      (map) => ApiResponseDto.fromJson(map, decodeData),
+    );
+    if (!envelope.success) {
+      final error = envelope.error;
+      throw EngineClientException(
+        type: EngineErrorType.serverError,
+        errorCode: error?.code.isNotEmpty == true ? error!.code : null,
+        message: error != null && error.message.trim().isNotEmpty
+            ? error.message.trim()
+            : 'Local Go engine reported an unsuccessful response.',
+      );
+    }
+    if (envelope.data == null) {
+      throw const EngineClientException(
+        type: EngineErrorType.invalidResponse,
+        message: 'Local Go engine returned an empty response payload.',
+      );
+    }
+    return envelope;
+  }
+
+  T _decodeModel<T>(JsonMap json, T Function(JsonMap) decode) {
+    try {
+      return decode(json);
+    } on FormatException catch (error) {
+      throw EngineClientException(
+        type: EngineErrorType.invalidResponse,
+        message: 'Failed to parse local Go engine response: ${error.message}',
+        cause: error,
+      );
+    } on TypeError catch (error) {
+      throw EngineClientException(
+        type: EngineErrorType.invalidResponse,
+        message: 'Local Go engine response did not match the expected schema.',
+        cause: error,
+      );
+    }
+  }
+
+  String _truncate(String text, int maxLength) {
+    if (text.length <= maxLength) return text;
+    return '${text.substring(0, maxLength)}...';
   }
 }

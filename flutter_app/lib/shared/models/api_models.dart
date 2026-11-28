@@ -5,13 +5,78 @@ JsonMap _asJsonMap(Object? value) {
   throw const FormatException('Expected a JSON object');
 }
 
-double _asDouble(Object? value) => (value as num?)?.toDouble() ?? 0;
+double _asDouble(Object? value) => (value as num?)?.toDouble() ?? 0.0;
 
 List<T> _decodeList<T>(Object? value, T Function(JsonMap) decode) {
   if (value == null) return const [];
-  return (value as List<dynamic>)
-      .map((item) => decode(_asJsonMap(item)))
-      .toList();
+  if (value is! List<dynamic>) {
+    throw const FormatException('Expected a JSON array');
+  }
+  return value.map((item) => decode(_asJsonMap(item))).toList();
+}
+
+Map<String, String> _asStringMap(Object? value) {
+  if (value == null) return const {};
+  final map = _asJsonMap(value);
+  return map.map((key, val) {
+    if (val is! String) {
+      throw FormatException('Expected a string value for "$key"');
+    }
+    return MapEntry(key, val);
+  });
+}
+
+Map<String, List<String>> _asHeaderMap(Object? value) {
+  if (value == null) return const {};
+  final map = _asJsonMap(value);
+  return map.map((key, rawValues) {
+    if (rawValues == null) return MapEntry(key, const <String>[]);
+    if (rawValues is! List<dynamic>) {
+      throw FormatException('Expected a string list for header "$key"');
+    }
+    return MapEntry(
+      key,
+      rawValues.map((item) {
+        if (item is! String) {
+          throw FormatException('Expected string header values for "$key"');
+        }
+        return item;
+      }).toList(),
+    );
+  });
+}
+
+bool _listEquals<T>(List<T> a, List<T> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _mapEquals<K, V>(Map<K, V> a, Map<K, V> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (final entry in a.entries) {
+    if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _headerMapEquals(
+  Map<String, List<String>> a,
+  Map<String, List<String>> b,
+) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (final entry in a.entries) {
+    final other = b[entry.key];
+    if (other == null || !_listEquals(entry.value, other)) return false;
+  }
+  return true;
 }
 
 class ExecuteRequestDto {
@@ -21,11 +86,39 @@ class ExecuteRequestDto {
   final String? requestId;
   final String? environment;
 
+  factory ExecuteRequestDto.fromJson(JsonMap json) => ExecuteRequestDto(
+    request: json['request'] == null
+        ? null
+        : RequestDto.fromJson(_asJsonMap(json['request'])),
+    requestId: json['request_id'] as String?,
+    environment: json['environment'] as String?,
+  );
+
+  ExecuteRequestDto copyWith({
+    RequestDto? request,
+    String? requestId,
+    String? environment,
+  }) => ExecuteRequestDto(
+    request: request ?? this.request,
+    requestId: requestId ?? this.requestId,
+    environment: environment ?? this.environment,
+  );
+
   JsonMap toJson() => {
     if (request != null) 'request': request!.toJson(),
     if (requestId != null) 'request_id': requestId,
     if (environment != null) 'environment': environment,
   };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExecuteRequestDto &&
+      other.request == request &&
+      other.requestId == requestId &&
+      other.environment == environment;
+
+  @override
+  int get hashCode => Object.hash(request, requestId, environment);
 }
 
 class RequestDto {
@@ -49,27 +142,119 @@ class RequestDto {
   final RequestBodyDto body;
   final ExecutionOptionsDto options;
 
-  JsonMap toJson() => {
-    if (id != null) 'id': id,
-    if (name != null) 'name': name,
-    'method': method,
-    'url': url,
-    if (params.isNotEmpty)
-      'params': params.map((item) => item.toJson()).toList(),
-    if (headers.isNotEmpty)
-      'headers': headers.map((item) => item.toJson()).toList(),
-    'body': body.toJson(),
-    'options': options.toJson(),
-  };
+  factory RequestDto.fromJson(JsonMap json) => RequestDto(
+    id: json['id'] as String?,
+    name: json['name'] as String?,
+    method: json['method'] as String? ?? 'GET',
+    url: json['url'] as String? ?? '',
+    params: _decodeList(json['params'], KeyValueDto.fromJson),
+    headers: _decodeList(json['headers'], KeyValueDto.fromJson),
+    body: json['body'] == null
+        ? const RequestBodyDto()
+        : RequestBodyDto.fromJson(_asJsonMap(json['body'])),
+    options: json['options'] == null
+        ? const ExecutionOptionsDto()
+        : ExecutionOptionsDto.fromJson(_asJsonMap(json['options'])),
+  );
+
+  RequestDto copyWith({
+    String? id,
+    String? name,
+    String? method,
+    String? url,
+    List<KeyValueDto>? params,
+    List<KeyValueDto>? headers,
+    RequestBodyDto? body,
+    ExecutionOptionsDto? options,
+  }) => RequestDto(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    method: method ?? this.method,
+    url: url ?? this.url,
+    params: params ?? this.params,
+    headers: headers ?? this.headers,
+    body: body ?? this.body,
+    options: options ?? this.options,
+  );
+
+  JsonMap toJson() {
+    final activeParams = params.where((item) => item.enabled).toList();
+    final activeHeaders = headers.where((item) => item.enabled).toList();
+    return {
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      'method': method,
+      'url': url,
+      if (activeParams.isNotEmpty)
+        'params': activeParams.map((item) => item.toJson()).toList(),
+      if (activeHeaders.isNotEmpty)
+        'headers': activeHeaders.map((item) => item.toJson()).toList(),
+      'body': body.toJson(),
+      'options': options.toJson(),
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RequestDto &&
+      other.id == id &&
+      other.name == name &&
+      other.method == method &&
+      other.url == url &&
+      _listEquals(other.params, params) &&
+      _listEquals(other.headers, headers) &&
+      other.body == body &&
+      other.options == options;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    method,
+    url,
+    Object.hashAll(params),
+    Object.hashAll(headers),
+    body,
+    options,
+  );
 }
 
 class KeyValueDto {
-  const KeyValueDto({required this.key, required this.value});
+  const KeyValueDto({
+    required this.key,
+    required this.value,
+    this.enabled = true,
+  });
 
   final String key;
   final String value;
+  final bool enabled;
 
+  factory KeyValueDto.fromJson(JsonMap json) => KeyValueDto(
+    key: json['key'] as String? ?? '',
+    value: json['value'] as String? ?? '',
+    enabled: json['enabled'] as bool? ?? true,
+  );
+
+  KeyValueDto copyWith({String? key, String? value, bool? enabled}) =>
+      KeyValueDto(
+        key: key ?? this.key,
+        value: value ?? this.value,
+        enabled: enabled ?? this.enabled,
+      );
+
+  // Only serialize fields accepted by Go's KeyValueDTO (DisallowUnknownFields).
   JsonMap toJson() => {'key': key, 'value': value};
+
+  @override
+  bool operator ==(Object other) =>
+      other is KeyValueDto &&
+      other.key == key &&
+      other.value == value &&
+      other.enabled == enabled;
+
+  @override
+  int get hashCode => Object.hash(key, value, enabled);
 }
 
 class RequestBodyDto {
@@ -79,11 +264,34 @@ class RequestBodyDto {
   final String mode;
   final String raw;
 
+  factory RequestBodyDto.fromJson(JsonMap json) => RequestBodyDto(
+    type: json['type'] as String? ?? '',
+    mode: json['mode'] as String? ?? '',
+    raw: json['raw'] as String? ?? '',
+  );
+
+  RequestBodyDto copyWith({String? type, String? mode, String? raw}) =>
+      RequestBodyDto(
+        type: type ?? this.type,
+        mode: mode ?? this.mode,
+        raw: raw ?? this.raw,
+      );
+
   JsonMap toJson() => {
     if (type.isNotEmpty) 'type': type,
     if (mode.isNotEmpty) 'mode': mode,
     if (raw.isNotEmpty) 'raw': raw,
   };
+
+  @override
+  bool operator ==(Object other) =>
+      other is RequestBodyDto &&
+      other.type == type &&
+      other.mode == mode &&
+      other.raw == raw;
+
+  @override
+  int get hashCode => Object.hash(type, mode, raw);
 }
 
 class ExecutionOptionsDto {
@@ -97,11 +305,37 @@ class ExecutionOptionsDto {
   final bool followRedirects;
   final bool insecureSkipVerify;
 
+  factory ExecutionOptionsDto.fromJson(JsonMap json) => ExecutionOptionsDto(
+    timeout: json['timeout'] as String? ?? '',
+    followRedirects: json['follow_redirects'] as bool? ?? false,
+    insecureSkipVerify: json['insecure_skip_verify'] as bool? ?? false,
+  );
+
+  ExecutionOptionsDto copyWith({
+    String? timeout,
+    bool? followRedirects,
+    bool? insecureSkipVerify,
+  }) => ExecutionOptionsDto(
+    timeout: timeout ?? this.timeout,
+    followRedirects: followRedirects ?? this.followRedirects,
+    insecureSkipVerify: insecureSkipVerify ?? this.insecureSkipVerify,
+  );
+
   JsonMap toJson() => {
     if (timeout.isNotEmpty) 'timeout': timeout,
     if (followRedirects) 'follow_redirects': followRedirects,
     if (insecureSkipVerify) 'insecure_skip_verify': insecureSkipVerify,
   };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExecutionOptionsDto &&
+      other.timeout == timeout &&
+      other.followRedirects == followRedirects &&
+      other.insecureSkipVerify == insecureSkipVerify;
+
+  @override
+  int get hashCode => Object.hash(timeout, followRedirects, insecureSkipVerify);
 }
 
 class ApiResponseDto<T> {
@@ -123,6 +357,22 @@ class ApiResponseDto<T> {
       error: error == null ? null : ApiErrorDto.fromJson(_asJsonMap(error)),
     );
   }
+
+  JsonMap toJson(JsonMap Function(T) encodeData) => {
+    'success': success,
+    if (data != null) 'data': encodeData(data as T),
+    if (error != null) 'error': error!.toJson(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ApiResponseDto<T> &&
+      other.success == success &&
+      other.data == data &&
+      other.error == error;
+
+  @override
+  int get hashCode => Object.hash(success, data, error);
 }
 
 class ApiErrorDto {
@@ -135,6 +385,15 @@ class ApiErrorDto {
     code: json['code'] as String? ?? '',
     message: json['message'] as String? ?? '',
   );
+
+  JsonMap toJson() => {'code': code, 'message': message};
+
+  @override
+  bool operator ==(Object other) =>
+      other is ApiErrorDto && other.code == code && other.message == message;
+
+  @override
+  int get hashCode => Object.hash(code, message);
 }
 
 class HealthResponseDto {
@@ -153,6 +412,22 @@ class HealthResponseDto {
     version: json['version'] as String? ?? '',
     workspace: json['workspace'] as String?,
   );
+
+  JsonMap toJson() => {
+    'status': status,
+    'version': version,
+    if (workspace != null) 'workspace': workspace,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is HealthResponseDto &&
+      other.status == status &&
+      other.version == version &&
+      other.workspace == workspace;
+
+  @override
+  int get hashCode => Object.hash(status, version, workspace);
 }
 
 class ResponseDto {
@@ -172,24 +447,47 @@ class ResponseDto {
   final int bodySizeBytes;
   final TimingMetricsDto timingMetrics;
 
-  factory ResponseDto.fromJson(JsonMap json) {
-    final rawHeaders = json['headers'] as Map<String, dynamic>? ?? const {};
-    return ResponseDto(
-      status: json['status'] as int? ?? 0,
-      statusText: json['status_text'] as String? ?? '',
-      headers: rawHeaders.map(
-        (key, value) => MapEntry(
-          key,
-          (value as List<dynamic>).map((item) => item as String).toList(),
-        ),
-      ),
-      body: json['body'] as String? ?? '',
-      bodySizeBytes: (json['body_size_bytes'] as num?)?.toInt() ?? 0,
-      timingMetrics: TimingMetricsDto.fromJson(
-        _asJsonMap(json['timing_metrics']),
-      ),
-    );
-  }
+  factory ResponseDto.fromJson(JsonMap json) => ResponseDto(
+    status: (json['status'] as num?)?.toInt() ?? 0,
+    statusText: json['status_text'] as String? ?? '',
+    headers: _asHeaderMap(json['headers']),
+    body: json['body'] as String? ?? '',
+    bodySizeBytes: (json['body_size_bytes'] as num?)?.toInt() ?? 0,
+    timingMetrics: TimingMetricsDto.fromJson(
+      _asJsonMap(json['timing_metrics']),
+    ),
+  );
+
+  JsonMap toJson() => {
+    'status': status,
+    'status_text': statusText,
+    'headers': headers,
+    'body': body,
+    'body_size_bytes': bodySizeBytes,
+    'timing_metrics': timingMetrics.toJson(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ResponseDto &&
+      other.status == status &&
+      other.statusText == statusText &&
+      _headerMapEquals(other.headers, headers) &&
+      other.body == body &&
+      other.bodySizeBytes == bodySizeBytes &&
+      other.timingMetrics == timingMetrics;
+
+  @override
+  int get hashCode => Object.hash(
+    status,
+    statusText,
+    Object.hashAll(
+      headers.entries.map((e) => Object.hash(e.key, Object.hashAll(e.value))),
+    ),
+    body,
+    bodySizeBytes,
+    timingMetrics,
+  );
 }
 
 class TimingMetricsDto {
@@ -213,12 +511,44 @@ class TimingMetricsDto {
 
   factory TimingMetricsDto.fromJson(JsonMap json) => TimingMetricsDto(
     totalMs: _asDouble(json['total_ms']),
-    dnsLookupMs: _asDouble(json['dns_lookup_ms']),
-    tcpConnectionMs: _asDouble(json['tcp_connection_ms']),
-    tlsHandshakeMs: _asDouble(json['tls_handshake_ms']),
+    dnsLookupMs: _asDouble(json['dns_lookup_ms'] ?? json['dns_ms']),
+    tcpConnectionMs: _asDouble(json['tcp_connection_ms'] ?? json['tcp_ms']),
+    tlsHandshakeMs: _asDouble(json['tls_handshake_ms'] ?? json['tls_ms']),
     ttfbMs: _asDouble(json['ttfb_ms']),
     serverProcessingMs: _asDouble(json['server_processing_ms']),
     contentTransferMs: _asDouble(json['content_transfer_ms']),
+  );
+
+  JsonMap toJson() => {
+    'total_ms': totalMs,
+    'dns_lookup_ms': dnsLookupMs,
+    'tcp_connection_ms': tcpConnectionMs,
+    'tls_handshake_ms': tlsHandshakeMs,
+    'ttfb_ms': ttfbMs,
+    'server_processing_ms': serverProcessingMs,
+    'content_transfer_ms': contentTransferMs,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is TimingMetricsDto &&
+      other.totalMs == totalMs &&
+      other.dnsLookupMs == dnsLookupMs &&
+      other.tcpConnectionMs == tcpConnectionMs &&
+      other.tlsHandshakeMs == tlsHandshakeMs &&
+      other.ttfbMs == ttfbMs &&
+      other.serverProcessingMs == serverProcessingMs &&
+      other.contentTransferMs == contentTransferMs;
+
+  @override
+  int get hashCode => Object.hash(
+    totalMs,
+    dnsLookupMs,
+    tcpConnectionMs,
+    tlsHandshakeMs,
+    ttfbMs,
+    serverProcessingMs,
+    contentTransferMs,
   );
 }
 
@@ -230,6 +560,17 @@ class WorkspaceDto {
   factory WorkspaceDto.fromJson(JsonMap json) => WorkspaceDto(
     collections: _decodeList(json['collections'], CollectionDto.fromJson),
   );
+
+  JsonMap toJson() => {
+    'collections': collections.map((item) => item.toJson()).toList(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkspaceDto && _listEquals(other.collections, collections);
+
+  @override
+  int get hashCode => Object.hashAll(collections);
 }
 
 class CollectionDto {
@@ -254,17 +595,81 @@ class CollectionDto {
     requestTree: _decodeList(json['request_tree'], WorkspaceNodeDto.fromJson),
     environments: _decodeList(json['environments'], EnvironmentDto.fromJson),
   );
+
+  JsonMap toJson() => {
+    'name': name,
+    if (description.isNotEmpty) 'description': description,
+    if (schemaVersion.isNotEmpty) 'schema_version': schemaVersion,
+    'request_tree': requestTree.map((item) => item.toJson()).toList(),
+    'environments': environments.map((item) => item.toJson()).toList(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is CollectionDto &&
+      other.name == name &&
+      other.description == description &&
+      other.schemaVersion == schemaVersion &&
+      _listEquals(other.requestTree, requestTree) &&
+      _listEquals(other.environments, environments);
+
+  @override
+  int get hashCode => Object.hash(
+    name,
+    description,
+    schemaVersion,
+    Object.hashAll(requestTree),
+    Object.hashAll(environments),
+  );
 }
 
 class EnvironmentDto {
-  const EnvironmentDto({required this.name, required this.schemaVersion});
+  const EnvironmentDto({
+    required this.name,
+    this.schemaVersion = '',
+    this.variables = const {},
+  });
 
   final String name;
   final String schemaVersion;
+  final Map<String, String> variables;
 
   factory EnvironmentDto.fromJson(JsonMap json) => EnvironmentDto(
     name: json['name'] as String? ?? '',
     schemaVersion: json['schema_version'] as String? ?? '',
+    variables: _asStringMap(json['variables']),
+  );
+
+  EnvironmentDto copyWith({
+    String? name,
+    String? schemaVersion,
+    Map<String, String>? variables,
+  }) => EnvironmentDto(
+    name: name ?? this.name,
+    schemaVersion: schemaVersion ?? this.schemaVersion,
+    variables: variables ?? this.variables,
+  );
+
+  JsonMap toJson() => {
+    'name': name,
+    if (schemaVersion.isNotEmpty) 'schema_version': schemaVersion,
+    if (variables.isNotEmpty) 'variables': variables,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is EnvironmentDto &&
+      other.name == name &&
+      other.schemaVersion == schemaVersion &&
+      _mapEquals(other.variables, variables);
+
+  @override
+  int get hashCode => Object.hash(
+    name,
+    schemaVersion,
+    Object.hashAll(
+      variables.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
   );
 }
 
@@ -273,9 +678,9 @@ class WorkspaceNodeDto {
     required this.type,
     required this.name,
     required this.path,
-    required this.requestId,
-    required this.method,
-    required this.children,
+    this.requestId,
+    this.method,
+    this.children = const [],
   });
 
   final String type;
@@ -285,6 +690,9 @@ class WorkspaceNodeDto {
   final String? method;
   final List<WorkspaceNodeDto> children;
 
+  bool get isFolder => type == 'folder';
+  bool get isRequest => type == 'request';
+
   factory WorkspaceNodeDto.fromJson(JsonMap json) => WorkspaceNodeDto(
     type: json['type'] as String? ?? '',
     name: json['name'] as String? ?? '',
@@ -292,5 +700,35 @@ class WorkspaceNodeDto {
     requestId: json['request_id'] as String?,
     method: json['method'] as String?,
     children: _decodeList(json['children'], WorkspaceNodeDto.fromJson),
+  );
+
+  JsonMap toJson() => {
+    'type': type,
+    'name': name,
+    'path': path,
+    if (requestId != null) 'request_id': requestId,
+    if (method != null) 'method': method,
+    if (children.isNotEmpty)
+      'children': children.map((item) => item.toJson()).toList(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkspaceNodeDto &&
+      other.type == type &&
+      other.name == name &&
+      other.path == path &&
+      other.requestId == requestId &&
+      other.method == method &&
+      _listEquals(other.children, children);
+
+  @override
+  int get hashCode => Object.hash(
+    type,
+    name,
+    path,
+    requestId,
+    method,
+    Object.hashAll(children),
   );
 }

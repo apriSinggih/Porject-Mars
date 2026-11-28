@@ -144,9 +144,11 @@ class EngineProcess {
 
         try {
           final health = await engineClient
-              .health()
-              .timeout(const Duration(seconds: 1));
+              .health(timeout: const Duration(seconds: 1));
           if (health.status == 'ok') return;
+        } on EngineClientException catch (error) {
+          if (!error.isTransient) rethrow;
+          // Retry transient network/timeout failures while the local HTTP server initializes.
         } on SocketException {
           // The listener may need a short time to begin serving after its ready line.
         } on HttpException {
