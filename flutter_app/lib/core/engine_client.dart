@@ -5,14 +5,18 @@ import '../shared/models/api_models.dart';
 
 class EngineClient {
   // Keep the bearer token private while exposing a named constructor argument.
-  EngineClient({required int port, required String token})
+  EngineClient({
+    required int port,
+    required String sessionToken,
+    HttpClient? httpClient,
+  })
     : _baseUri = Uri(scheme: 'http', host: '127.0.0.1', port: port),
-      // ignore: prefer_initializing_formals
-      _token = token;
+      _token = sessionToken,
+      _client = httpClient ?? HttpClient();
 
   final Uri _baseUri;
   final String _token;
-  final HttpClient _client = HttpClient();
+  final HttpClient _client;
 
   Future<HealthResponseDto> health() async {
     final json = await _request('GET', '/health');

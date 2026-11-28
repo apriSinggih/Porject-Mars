@@ -67,7 +67,7 @@ void main() {
       }
       await response.close();
     });
-    client = EngineClient(port: server.port, token: 'test-token');
+    client = EngineClient(port: server.port, sessionToken: 'test-token');
   });
 
   tearDown(() async {
