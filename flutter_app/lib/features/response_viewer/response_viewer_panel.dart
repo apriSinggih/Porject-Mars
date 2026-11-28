@@ -12,11 +12,15 @@ class ResponseViewerPanel extends StatefulWidget {
     required this.response,
     required this.isLoading,
     required this.error,
+    this.prettyPrintLimitBytes = 256 * 1024,
+    this.previewLimitBytes = 512 * 1024,
   });
 
   final ResponseDto? response;
   final bool isLoading;
   final EngineClientException? error;
+  final int prettyPrintLimitBytes;
+  final int previewLimitBytes;
 
   @override
   State<ResponseViewerPanel> createState() => _ResponseViewerPanelState();
@@ -25,18 +29,107 @@ class ResponseViewerPanel extends StatefulWidget {
 class _ResponseViewerPanelState extends State<ResponseViewerPanel>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  bool _formatJson = true;
+
+  bool _preferFormatted = true;
+  bool _forcePrettyPrint = false;
+  bool _showFullBody = false;
+
+  String? _cachedFormattedJson;
+  bool _isJsonBody = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _recomputeBodyCache(resetOverrides: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant ResponseViewerPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.response != widget.response ||
+        oldWidget.prettyPrintLimitBytes != widget.prettyPrintLimitBytes ||
+        oldWidget.previewLimitBytes != widget.previewLimitBytes) {
+      _recomputeBodyCache(resetOverrides: true);
+    }
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  int _effectiveBodySize(ResponseDto response) {
+    return response.bodySizeBytes > 0
+        ? response.bodySizeBytes
+        : response.body.length;
+  }
+
+  void _recomputeBodyCache({required bool resetOverrides}) {
+    if (resetOverrides) {
+      _forcePrettyPrint = false;
+      _showFullBody = false;
+    }
+
+    final response = widget.response;
+    if (response == null) {
+      _cachedFormattedJson = null;
+      _isJsonBody = false;
+      return;
+    }
+
+    final size = _effectiveBodySize(response);
+    final tooLargeForAutoFormat = size > widget.prettyPrintLimitBytes;
+
+    if (tooLargeForAutoFormat && !_forcePrettyPrint) {
+      _cachedFormattedJson = null;
+      _isJsonBody = _looksLikeJson(response.body);
+      if (resetOverrides) {
+        _preferFormatted = false;
+      }
+      return;
+    }
+
+    final formatted = _tryFormatJson(response.body);
+    _cachedFormattedJson = formatted;
+    _isJsonBody = formatted != null;
+    if (resetOverrides) {
+      _preferFormatted = _isJsonBody;
+    }
+  }
+
+  bool _looksLikeJson(String raw) {
+    final trimmed = raw.trimLeft();
+    return trimmed.startsWith('{') || trimmed.startsWith('[');
+  }
+
+  Future<void> _copyToClipboard(String text, String confirmation) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(confirmation),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  String _buildSummaryText(ResponseDto response) {
+    final m = response.timingMetrics;
+    final statusLabel = response.statusText.isEmpty
+        ? '${response.status}'
+        : '${response.status} ${response.statusText}';
+    return 'Status: $statusLabel\n'
+        'Size: ${_formatBytes(_effectiveBodySize(response))}\n'
+        'Timing: Total ${_formatMs(m.totalMs)} '
+        '(DNS ${_formatMs(m.dnsLookupMs)}, '
+        'TCP ${_formatMs(m.tcpConnectionMs)}, '
+        'TLS ${_formatMs(m.tlsHandshakeMs)}, '
+        'TTFB ${_formatMs(m.ttfbMs)}, '
+        'Transfer ${_formatMs(m.contentTransferMs)})';
   }
 
   @override
@@ -148,30 +241,53 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
       0,
       (sum, list) => sum + list.length,
     );
+    final bodySize = _effectiveBodySize(response);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          child: Row(
             children: [
-              _StatusBadge(
-                status: response.status,
-                statusText: response.statusText,
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _StatusBadge(
+                      status: response.status,
+                      statusText: response.statusText,
+                    ),
+                    _MetricSummaryChip(
+                      icon: Icons.timer_outlined,
+                      label: 'Total',
+                      value: _formatMs(response.timingMetrics.totalMs),
+                    ),
+                    _MetricSummaryChip(
+                      icon: Icons.data_usage_outlined,
+                      label: 'Size',
+                      value: _formatBytes(bodySize),
+                    ),
+                  ],
+                ),
               ),
-              _MetricSummaryChip(
-                icon: Icons.timer_outlined,
-                label: 'Total',
-                value: _formatMs(response.timingMetrics.totalMs),
-              ),
-              _MetricSummaryChip(
-                icon: Icons.data_usage_outlined,
-                label: 'Size',
-                value: _formatBytes(response.bodySizeBytes),
+              OutlinedButton.icon(
+                key: const Key('copy-response-summary-button'),
+                onPressed: () => _copyToClipboard(
+                  _buildSummaryText(response),
+                  'Status & timing copied to clipboard',
+                ),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+                icon: const Icon(Icons.copy_all_outlined, size: 15),
+                label: const Text('Copy Summary'),
               ),
             ],
           ),
@@ -197,7 +313,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
           child: TabBarView(
             controller: _tabController,
             children: [
-              _buildBodyTab(context, response.body),
+              _buildBodyTab(context, response),
               _buildHeadersTab(context, response.headers),
             ],
           ),
@@ -206,11 +322,22 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
     );
   }
 
-  Widget _buildBodyTab(BuildContext context, String rawBody) {
+  Widget _buildBodyTab(BuildContext context, ResponseDto response) {
     final theme = Theme.of(context);
-    final formatted = _tryFormatJson(rawBody);
-    final isJson = formatted != null;
-    final displayed = _formatJson && formatted != null ? formatted : rawBody;
+    final rawBody = response.body;
+    final bodySize = _effectiveBodySize(response);
+    final isLargeForPretty = bodySize > widget.prettyPrintLimitBytes;
+    final isLargeForPreview = rawBody.length > widget.previewLimitBytes;
+
+    final fullDisplayText =
+        _preferFormatted && _cachedFormattedJson != null
+        ? _cachedFormattedJson!
+        : rawBody;
+    final isTruncated =
+        !_showFullBody && fullDisplayText.length > widget.previewLimitBytes;
+    final visibleText = isTruncated
+        ? fullDisplayText.substring(0, widget.previewLimitBytes)
+        : fullDisplayText;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,25 +351,83 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                 segments: [
                   ButtonSegment(
                     value: true,
-                    label: Text(isJson ? 'Pretty JSON' : 'Formatted'),
+                    enabled: _cachedFormattedJson != null || _isJsonBody,
+                    label: const Text('Pretty JSON'),
                   ),
                   const ButtonSegment(value: false, label: Text('Raw')),
                 ],
-                selected: {_formatJson},
-                onSelectionChanged: (selection) =>
-                    setState(() => _formatJson = selection.first),
+                selected: {_preferFormatted && _cachedFormattedJson != null},
+                onSelectionChanged: (selection) {
+                  final wantPretty = selection.first;
+                  setState(() {
+                    if (wantPretty &&
+                        _cachedFormattedJson == null &&
+                        isLargeForPretty) {
+                      _forcePrettyPrint = true;
+                      _recomputeBodyCache(resetOverrides: false);
+                    }
+                    _preferFormatted = wantPretty;
+                  });
+                },
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  _isJsonBody ? 'JSON' : 'TEXT',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
               const Spacer(),
-              IconButton(
-                tooltip: 'Copy response body',
-                onPressed: displayed.isEmpty
+              OutlinedButton.icon(
+                key: const Key('copy-response-body-button'),
+                onPressed: fullDisplayText.isEmpty
                     ? null
-                    : () => Clipboard.setData(ClipboardData(text: displayed)),
-                icon: const Icon(Icons.copy, size: 18),
+                    : () => _copyToClipboard(
+                        fullDisplayText,
+                        'Response body copied to clipboard',
+                      ),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+                icon: const Icon(Icons.copy, size: 15),
+                label: Text(isTruncated ? 'Copy Full Body' : 'Copy Body'),
               ),
             ],
           ),
         ),
+        if (isTruncated || (isLargeForPretty && !_forcePrettyPrint && _isJsonBody))
+          _LargeResponseBanner(
+            key: const Key('large-response-warning'),
+            bodySizeBytes: bodySize,
+            previewLimitBytes: widget.previewLimitBytes,
+            isTruncated: isTruncated,
+            prettyPrintSkipped:
+                isLargeForPretty && !_forcePrettyPrint && _isJsonBody,
+            onShowFull: isTruncated
+                ? () => setState(() => _showFullBody = true)
+                : null,
+            onFormatAnyway:
+                isLargeForPretty && !_forcePrettyPrint && _isJsonBody
+                ? () => setState(() {
+                    _forcePrettyPrint = true;
+                    _recomputeBodyCache(resetOverrides: false);
+                    _preferFormatted = _cachedFormattedJson != null;
+                  })
+                : null,
+          ),
         Expanded(
           child: Container(
             margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
@@ -252,7 +437,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
-            child: displayed.isEmpty
+            child: visibleText.isEmpty
                 ? Center(
                     child: Text(
                       '(empty response body)',
@@ -262,14 +447,30 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                     ),
                   )
                 : SingleChildScrollView(
-                    child: SelectableText(
-                      displayed,
-                      key: const Key('response-body-text'),
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                        height: 1.45,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SelectableText(
+                          visibleText,
+                          key: const Key('response-body-text'),
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 13,
+                            height: 1.45,
+                          ),
+                        ),
+                        if (isTruncated && isLargeForPreview)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(
+                              '… truncated (${_formatBytes(fullDisplayText.length - visibleText.length)} more)',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontFamily: 'monospace',
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
           ),
@@ -361,10 +562,93 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
       EngineErrorType.network => 'Connection Error',
       EngineErrorType.timeout => 'Request Timed Out',
       EngineErrorType.unauthorized => 'Authentication Failed$codeSuffix',
-      EngineErrorType.clientError => 'Request Error ${error.statusCode ?? ''}$codeSuffix',
-      EngineErrorType.serverError => 'Engine Error ${error.statusCode ?? ''}$codeSuffix',
+      EngineErrorType.clientError =>
+        'Request Error ${error.statusCode ?? ''}$codeSuffix',
+      EngineErrorType.serverError =>
+        'Engine Error ${error.statusCode ?? ''}$codeSuffix',
       EngineErrorType.invalidResponse => 'Invalid Engine Response',
     };
+  }
+}
+
+class _LargeResponseBanner extends StatelessWidget {
+  const _LargeResponseBanner({
+    super.key,
+    required this.bodySizeBytes,
+    required this.previewLimitBytes,
+    required this.isTruncated,
+    required this.prettyPrintSkipped,
+    this.onShowFull,
+    this.onFormatAnyway,
+  });
+
+  final int bodySizeBytes;
+  final int previewLimitBytes;
+  final bool isTruncated;
+  final bool prettyPrintSkipped;
+  final VoidCallback? onShowFull;
+  final VoidCallback? onFormatAnyway;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final parts = <String>[
+      if (isTruncated)
+        'Large response (${_formatBytes(bodySizeBytes)}) — showing first ${_formatBytes(previewLimitBytes)} to keep UI responsive.',
+      if (prettyPrintSkipped)
+        'Auto JSON pretty-print paused for large payload.',
+    ];
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFB45309).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: const Color(0xFFB45309).withValues(alpha: 0.35),
+        ),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 16,
+            color: Color(0xFFB45309),
+          ),
+          Text(
+            parts.join(' '),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (onFormatAnyway != null)
+            TextButton(
+              key: const Key('format-large-json-button'),
+              onPressed: onFormatAnyway,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+              child: const Text('Format Anyway'),
+            ),
+          if (onShowFull != null)
+            TextButton(
+              key: const Key('show-full-body-button'),
+              onPressed: onShowFull,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+              child: const Text('Show Full Body'),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -454,9 +738,29 @@ class _TimingBreakdownBar extends StatelessWidget {
 
   final TimingMetricsDto metrics;
 
+  static const _dnsColor = Color(0xFF0284C7);
+  static const _tcpColor = Color(0xFF7C3AED);
+  static const _tlsColor = Color(0xFFDB2777);
+  static const _waitColor = Color(0xFFD97706);
+  static const _transferColor = Color(0xFF059669);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final waitMs = (metrics.ttfbMs -
+            metrics.dnsLookupMs -
+            metrics.tcpConnectionMs -
+            metrics.tlsHandshakeMs)
+        .clamp(0.0, double.infinity);
+
+    final segments = [
+      (label: 'DNS', ms: metrics.dnsLookupMs, color: _dnsColor),
+      (label: 'TCP', ms: metrics.tcpConnectionMs, color: _tcpColor),
+      (label: 'TLS', ms: metrics.tlsHandshakeMs, color: _tlsColor),
+      (label: 'Wait', ms: waitMs, color: _waitColor),
+      (label: 'Transfer', ms: metrics.contentTransferMs, color: _transferColor),
+    ].where((s) => s.ms > 0).toList();
+
     return Container(
       key: const Key('timing-breakdown-bar'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -466,28 +770,66 @@ class _TimingBreakdownBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: Wrap(
-        spacing: 14,
-        runSpacing: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _TimingPhaseItem(label: 'DNS', value: _formatMs(metrics.dnsLookupMs)),
-          _TimingPhaseItem(
-            label: 'TCP',
-            value: _formatMs(metrics.tcpConnectionMs),
-          ),
-          _TimingPhaseItem(
-            label: 'TLS',
-            value: _formatMs(metrics.tlsHandshakeMs),
-          ),
-          _TimingPhaseItem(label: 'TTFB', value: _formatMs(metrics.ttfbMs)),
-          _TimingPhaseItem(
-            label: 'Transfer',
-            value: _formatMs(metrics.contentTransferMs),
-          ),
-          _TimingPhaseItem(
-            label: 'Total',
-            value: _formatMs(metrics.totalMs),
-            emphasize: true,
+          if (segments.isNotEmpty) ...[
+            ClipRRect(
+              key: const Key('timing-visual-bar'),
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                height: 7,
+                child: Row(
+                  children: [
+                    for (final seg in segments)
+                      Expanded(
+                        flex: (seg.ms * 100).round().clamp(1, 1000000),
+                        child: Tooltip(
+                          message: '${seg.label}: ${_formatMs(seg.ms)}',
+                          child: Container(color: seg.color),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _TimingPhaseItem(
+                label: 'DNS',
+                value: _formatMs(metrics.dnsLookupMs),
+                color: _dnsColor,
+              ),
+              _TimingPhaseItem(
+                label: 'TCP',
+                value: _formatMs(metrics.tcpConnectionMs),
+                color: _tcpColor,
+              ),
+              _TimingPhaseItem(
+                label: 'TLS',
+                value: _formatMs(metrics.tlsHandshakeMs),
+                color: _tlsColor,
+              ),
+              _TimingPhaseItem(
+                label: 'TTFB',
+                value: _formatMs(metrics.ttfbMs),
+                color: _waitColor,
+              ),
+              _TimingPhaseItem(
+                label: 'Transfer',
+                value: _formatMs(metrics.contentTransferMs),
+                color: _transferColor,
+              ),
+              _TimingPhaseItem(
+                label: 'Total',
+                value: _formatMs(metrics.totalMs),
+                emphasize: true,
+              ),
+            ],
           ),
         ],
       ),
@@ -499,11 +841,13 @@ class _TimingPhaseItem extends StatelessWidget {
   const _TimingPhaseItem({
     required this.label,
     required this.value,
+    this.color,
     this.emphasize = false,
   });
 
   final String label;
   final String value;
+  final Color? color;
   final bool emphasize;
 
   @override
@@ -512,6 +856,14 @@ class _TimingPhaseItem extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (color != null) ...[
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+        ],
         Text(
           '$label ',
           style: theme.textTheme.labelSmall?.copyWith(
