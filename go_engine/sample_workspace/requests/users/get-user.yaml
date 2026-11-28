@@ -1,3 +1,14 @@
+id: get-user
 name: Get User
 method: GET
 url: "{{BASE_URL}}/api/v1/users/1"
+params:
+  - key: include
+    value: profile
+headers:
+  - key: Accept
+    value: application/vnd.sample.user+json
+  - key: X-Request
+    value: get-user
+options:
+  timeout: 1s

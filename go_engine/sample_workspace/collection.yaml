@@ -1,1 +1,8 @@
+schema_version: "1"
 name: Sample API Collection
+description: Local examples for loading and executing collection requests.
+defaults:
+  headers:
+    Accept: application/json
+    X-Collection: sample-workspace
+  timeout: 3s
