@@ -49,6 +49,9 @@ func NewServer(port int, workspace, token string) *Server {
 	apiMux.HandleFunc("GET /api/workspace", s.handleWorkspace)
 	apiMux.HandleFunc("POST /api/execute", s.handleExecute)
 	apiMux.HandleFunc("POST /api/workspace/reload", s.handleWorkspaceReload)
+	apiMux.HandleFunc("PUT /api/requests", s.handleSaveRequest)
+	apiMux.HandleFunc("GET /api/environments/{name}", s.handleGetEnvironment)
+	apiMux.HandleFunc("PUT /api/environments", s.handleSaveEnvironment)
 	mux.Handle("/api/", s.authenticate(apiMux))
 
 	s.httpServer = &http.Server{
@@ -155,6 +158,151 @@ func (s *Server) handleWorkspaceReload(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, APIResponse[WorkspaceDTO]{
 		Success: true,
 		Data:    workspaceDTO(workspace),
+	})
+}
+
+func (s *Server) handleSaveRequest(w http.ResponseWriter, r *http.Request) {
+	var payload SaveRequestPayload
+	if err := decodeJSON(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	spec := payload.Request.ToCollectionRequestSpec()
+	if err := collection.ValidateRequestSpec(&spec); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request_spec", err.Error())
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	savedPath, err := collection.SaveRequest(s.workspace, payload.Path, spec)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "save_request_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[SaveRequestResponse]{
+		Success: true,
+		Data: &SaveRequestResponse{
+			Path:      savedPath,
+			Workspace: *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleGetEnvironment(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(r.PathValue("name"))
+	if name == "" {
+		writeError(w, http.StatusBadRequest, "invalid_environment", "environment name is required")
+		return
+	}
+
+	workspace, err := s.getWorkspace()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", err.Error())
+		return
+	}
+
+	env, ok := workspace.Environments[name]
+	if !ok {
+		writeError(w, http.StatusNotFound, "environment_not_found", fmt.Sprintf("environment %q was not found", name))
+		return
+	}
+
+	vars := make(map[string]string, len(env.Variables))
+	for k, v := range env.Variables {
+		vars[k] = v
+	}
+
+	writeJSON(w, http.StatusOK, APIResponse[EnvironmentDTO]{
+		Success: true,
+		Data: &EnvironmentDTO{
+			Name:          env.Name,
+			SchemaVersion: env.SchemaVersion,
+			Variables:     vars,
+		},
+	})
+}
+
+func (s *Server) handleSaveEnvironment(w http.ResponseWriter, r *http.Request) {
+	var payload SaveEnvironmentPayload
+	if err := decodeJSON(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	env := collection.Environment{
+		SchemaVersion: payload.SchemaVersion,
+		Name:          payload.Name,
+		Variables:     payload.Variables,
+	}
+	if err := collection.ValidateEnvironment(&env); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_environment", err.Error())
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	if s.loadedWorkspace == nil {
+		loaded, err := s.loadWorkspace()
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", err.Error())
+			return
+		}
+		s.loadedWorkspace = loaded
+	}
+
+	existingPath := s.loadedWorkspace.EnvironmentFiles[env.Name]
+	savedPath, err := collection.SaveEnvironment(s.workspace, existingPath, env)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "save_environment_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	savedEnv := workspace.Environments[env.Name]
+	vars := make(map[string]string, len(savedEnv.Variables))
+	for k, v := range savedEnv.Variables {
+		vars[k] = v
+	}
+
+	writeJSON(w, http.StatusOK, APIResponse[SaveEnvironmentResponse]{
+		Success: true,
+		Data: &SaveEnvironmentResponse{
+			Path: savedPath,
+			Environment: EnvironmentDTO{
+				Name:          savedEnv.Name,
+				SchemaVersion: savedEnv.SchemaVersion,
+				Variables:     vars,
+			},
+			Workspace: *workspaceDTO(workspace),
+		},
 	})
 }
 

@@ -740,3 +740,65 @@ class WorkspaceNodeDto {
     Object.hashAll(children),
   );
 }
+
+class SaveRequestPayloadDto {
+  const SaveRequestPayloadDto({this.path, required this.request});
+
+  final String? path;
+  final RequestDto request;
+
+  JsonMap toJson() => {
+    if (path != null && path!.isNotEmpty) 'path': path,
+    'request': request.toJson(),
+  };
+}
+
+class SaveRequestResponseDto {
+  const SaveRequestResponseDto({required this.path, required this.workspace});
+
+  final String path;
+  final WorkspaceDto workspace;
+
+  factory SaveRequestResponseDto.fromJson(JsonMap json) =>
+      SaveRequestResponseDto(
+        path: json['path'] as String? ?? '',
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class SaveEnvironmentPayloadDto {
+  const SaveEnvironmentPayloadDto({
+    required this.name,
+    this.schemaVersion = '1',
+    required this.variables,
+  });
+
+  final String name;
+  final String schemaVersion;
+  final Map<String, String> variables;
+
+  JsonMap toJson() => {
+    'name': name,
+    if (schemaVersion.isNotEmpty) 'schema_version': schemaVersion,
+    'variables': variables,
+  };
+}
+
+class SaveEnvironmentResponseDto {
+  const SaveEnvironmentResponseDto({
+    required this.path,
+    required this.environment,
+    required this.workspace,
+  });
+
+  final String path;
+  final EnvironmentDto environment;
+  final WorkspaceDto workspace;
+
+  factory SaveEnvironmentResponseDto.fromJson(JsonMap json) =>
+      SaveEnvironmentResponseDto(
+        path: json['path'] as String? ?? '',
+        environment: EnvironmentDto.fromJson(_asJsonMap(json['environment'])),
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}

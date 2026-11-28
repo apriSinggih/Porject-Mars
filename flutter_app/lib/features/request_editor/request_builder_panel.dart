@@ -12,15 +12,21 @@ class RequestBuilderPanel extends StatefulWidget {
     required this.draft,
     required this.activeEnvironment,
     required this.isSending,
+    required this.isDirty,
+    required this.isSaving,
     required this.onChanged,
     required this.onSend,
+    required this.onSave,
   });
 
   final RequestDraft draft;
   final String? activeEnvironment;
   final bool isSending;
+  final bool isDirty;
+  final bool isSaving;
   final ValueChanged<RequestDraft Function(RequestDraft)> onChanged;
   final VoidCallback onSend;
+  final VoidCallback onSave;
 
   @override
   State<RequestBuilderPanel> createState() => _RequestBuilderPanelState();
@@ -158,40 +164,102 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (draft.name != null && draft.name!.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Text(
-                        draft.name!,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Text(
+                      draft.name != null && draft.name!.trim().isNotEmpty
+                          ? draft.name!
+                          : 'Untitled Request',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (draft.id != null && draft.id!.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          draft.id!,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontFamily: 'monospace',
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                      if (draft.id != null && draft.id!.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            draft.id!,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontFamily: 'monospace',
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                    ],
+                    if (widget.isDirty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        key: const Key('request-dirty-badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFB45309).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFB45309).withValues(alpha: 0.35),
                           ),
                         ),
-                      ],
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.circle,
+                              size: 7,
+                              color: Color(0xFFB45309),
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'Unsaved',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
-                  ),
+                    const Spacer(),
+                    OutlinedButton.icon(
+                      key: const Key('save-request-button'),
+                      onPressed:
+                          widget.isSaving ||
+                              draft.url.trim().isEmpty ||
+                              !widget.isDirty
+                          ? null
+                          : widget.onSave,
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
+                      icon: widget.isSaving
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.save_outlined, size: 16),
+                      label: Text(widget.isSaving ? 'Saving...' : 'Save'),
+                    ),
+                  ],
                 ),
+              ),
               Row(
                 children: [
                   SizedBox(

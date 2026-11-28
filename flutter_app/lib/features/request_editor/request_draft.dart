@@ -166,4 +166,43 @@ class RequestDraft {
   int get activeHeaderCount => headers
       .where((item) => item.enabled && item.key.trim().isNotEmpty)
       .length;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RequestDraft &&
+      other.id == id &&
+      other.name == name &&
+      other.method == method &&
+      other.url == url &&
+      _kvListEquals(other.params, params) &&
+      _kvListEquals(other.headers, headers) &&
+      other.bodyMode == bodyMode &&
+      other.bodyRaw == bodyRaw &&
+      other.timeout == timeout &&
+      other.followRedirects == followRedirects &&
+      other.insecureSkipVerify == insecureSkipVerify;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    method,
+    url,
+    Object.hashAll(params),
+    Object.hashAll(headers),
+    bodyMode,
+    bodyRaw,
+    timeout,
+    followRedirects,
+    insecureSkipVerify,
+  );
+}
+
+bool _kvListEquals(List<KeyValueDto> a, List<KeyValueDto> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

@@ -11,10 +11,17 @@ class _FakeEngineClient extends EngineClient {
   _FakeEngineClient() : super(port: 8080, sessionToken: 'widget-token');
 
   ExecuteRequestDto? lastExecutePayload;
+  SaveRequestPayloadDto? lastSaveRequestPayload;
+  SaveEnvironmentPayloadDto? lastSaveEnvironmentPayload;
   Completer<void>? pendingExecute;
   EngineClientException? executeError;
 
-  final WorkspaceDto _workspace = const WorkspaceDto(
+  final Map<String, Map<String, String>> _envVars = {
+    'local': {'BASE_URL': 'http://127.0.0.1:8080'},
+    'staging': {'BASE_URL': 'https://staging.example.test'},
+  };
+
+  WorkspaceDto _workspace = const WorkspaceDto(
     collections: [
       CollectionDto(
         name: 'Sample API Collection',
@@ -129,6 +136,82 @@ class _FakeEngineClient extends EngineClient {
           serverProcessingMs: 2.0,
           contentTransferMs: 4.5,
         ),
+      ),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<SaveRequestResponseDto>> saveRequest(
+    SaveRequestPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    lastSaveRequestPayload = payload;
+    final savedPath = payload.path ?? 'requests/saved.yaml';
+    _workspace = WorkspaceDto(
+      collections: [
+        CollectionDto(
+          name: 'Sample API Collection',
+          description: 'Local sample endpoints',
+          schemaVersion: '1',
+          environments: _workspace.collections.first.environments,
+          requestTree: [
+            WorkspaceNodeDto(
+              type: 'folder',
+              name: 'users',
+              path: 'requests/users',
+              children: [
+                WorkspaceNodeDto(
+                  type: 'request',
+                  name: payload.request.name ?? 'Get User',
+                  path: savedPath,
+                  requestId: payload.request.id ?? 'get-user',
+                  method: payload.request.method,
+                  request: payload.request,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    return ApiResponseDto(
+      success: true,
+      data: SaveRequestResponseDto(path: savedPath, workspace: _workspace),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<EnvironmentDto>> environment(
+    String name, {
+    Duration? timeout,
+  }) async {
+    return ApiResponseDto(
+      success: true,
+      data: EnvironmentDto(
+        name: name,
+        schemaVersion: '1',
+        variables: Map<String, String>.from(_envVars[name] ?? const {}),
+      ),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<SaveEnvironmentResponseDto>> saveEnvironment(
+    SaveEnvironmentPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    lastSaveEnvironmentPayload = payload;
+    _envVars[payload.name] = Map<String, String>.from(payload.variables);
+    return ApiResponseDto(
+      success: true,
+      data: SaveEnvironmentResponseDto(
+        path: 'environments/${payload.name}.yaml',
+        environment: EnvironmentDto(
+          name: payload.name,
+          schemaVersion: payload.schemaVersion,
+          variables: payload.variables,
+        ),
+        workspace: _workspace,
       ),
     );
   }
@@ -272,6 +355,72 @@ void main() {
     expect(
       client.lastExecutePayload?.request?.options.insecureSkipVerify,
       isTrue,
+    );
+  });
+
+  testWidgets('tracks dirty state, saves request, and edits environment YAML', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester);
+
+    await tester.tap(find.text('Get User'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('request-dirty-badge')), findsNothing);
+    expect(
+      find.byKey(const Key('dirty-dot-requests/users/get-user.yaml')),
+      findsNothing,
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('url-input')),
+      '{{BASE_URL}}/api/v1/users/42',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('request-dirty-badge')), findsOneWidget);
+    expect(
+      find.byKey(const Key('dirty-dot-requests/users/get-user.yaml')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('save-request-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      client.lastSaveRequestPayload?.path,
+      'requests/users/get-user.yaml',
+    );
+    expect(
+      client.lastSaveRequestPayload?.request.url,
+      '{{BASE_URL}}/api/v1/users/42',
+    );
+    expect(find.byKey(const Key('request-dirty-badge')), findsNothing);
+    expect(
+      find.byKey(const Key('dirty-dot-requests/users/get-user.yaml')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const Key('edit-environment-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Environment'), findsOneWidget);
+    expect(find.byKey(const Key('env-dirty-badge')), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('env-var-value-0')),
+      'http://127.0.0.1:9090',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('env-dirty-badge')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('save-env-button')));
+    await tester.pumpAndSettle();
+
+    expect(client.lastSaveEnvironmentPayload?.name, 'local');
+    expect(
+      client.lastSaveEnvironmentPayload?.variables['BASE_URL'],
+      'http://127.0.0.1:9090',
     );
   });
 }

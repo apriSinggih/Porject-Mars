@@ -102,6 +102,45 @@ class EngineClient {
     return _decodeEnvelope(json, ResponseDto.fromJson);
   }
 
+  Future<ApiResponseDto<SaveRequestResponseDto>> saveRequest(
+    SaveRequestPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final json = await _request(
+      'PUT',
+      '/api/requests',
+      body: payload.toJson(),
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, SaveRequestResponseDto.fromJson);
+  }
+
+  Future<ApiResponseDto<EnvironmentDto>> environment(
+    String name, {
+    Duration? timeout,
+  }) async {
+    final encodedName = Uri.encodeComponent(name);
+    final json = await _request(
+      'GET',
+      '/api/environments/$encodedName',
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, EnvironmentDto.fromJson);
+  }
+
+  Future<ApiResponseDto<SaveEnvironmentResponseDto>> saveEnvironment(
+    SaveEnvironmentPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final json = await _request(
+      'PUT',
+      '/api/environments',
+      body: payload.toJson(),
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, SaveEnvironmentResponseDto.fromJson);
+  }
+
   void close({bool force = false}) {
     _client.close(force: force);
   }

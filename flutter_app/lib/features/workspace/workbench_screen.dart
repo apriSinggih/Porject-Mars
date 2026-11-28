@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/engine_client.dart';
 import '../../shared/models/api_models.dart';
+import '../environments/environment_editor_dialog.dart';
 import '../request_editor/request_builder_panel.dart';
 import '../request_editor/request_draft.dart';
 import '../response_viewer/response_viewer_panel.dart';
@@ -28,15 +29,24 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
     method: 'GET',
     url: '{{BASE_URL}}/',
   );
+  RequestDraft _baselineDraft = const RequestDraft(
+    method: 'GET',
+    url: '{{BASE_URL}}/',
+  );
+  final Map<String, RequestDraft> _dirtyDraftsByPath = {};
 
   ResponseDto? _response;
   EngineClientException? _executeError;
   String? _workspaceError;
   bool _isLoadingWorkspace = true;
   bool _isSending = false;
+  bool _isSavingRequest = false;
 
   double _sidebarWidth = 280;
   double _editorRatio = 0.52;
+
+  bool get _isCurrentDraftDirty =>
+      _selectedRequestPath == null ? _draft.url.trim().isNotEmpty : _draft != _baselineDraft;
 
   @override
   void initState() {
@@ -56,28 +66,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
           : await widget.client.workspace();
       if (!mounted) return;
 
-      final collections = result.data?.collections ?? const <CollectionDto>[];
-      final environments = _collectEnvironments(collections);
-      final environmentNames = environments.map((e) => e.name).toSet();
-
-      var nextEnv = _selectedEnvironment;
-      if (nextEnv == null || !environmentNames.contains(nextEnv)) {
-        nextEnv = environments.isNotEmpty ? environments.first.name : null;
-      }
-
-      final selectedNode = _selectedRequestPath == null
-          ? null
-          : _findNodeByPath(collections, _selectedRequestPath!);
-
-      setState(() {
-        _collections = collections;
-        _environments = environments;
-        _selectedEnvironment = nextEnv;
-        _isLoadingWorkspace = false;
-        if (selectedNode != null) {
-          _draft = RequestDraft.fromWorkspaceNode(selectedNode);
-        }
-      });
+      _applyWorkspace(result.data, preserveDirtyEdits: true);
     } on EngineClientException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -91,6 +80,48 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
         _workspaceError = 'Failed to load workspace: $error';
       });
     }
+  }
+
+  void _applyWorkspace(
+    WorkspaceDto? workspace, {
+    String? selectRequestPath,
+    String? selectEnvironment,
+    bool preserveDirtyEdits = true,
+  }) {
+    final collections = workspace?.collections ?? const <CollectionDto>[];
+    final environments = _collectEnvironments(collections);
+    final environmentNames = environments.map((e) => e.name).toSet();
+
+    var nextEnv = selectEnvironment ?? _selectedEnvironment;
+    if (nextEnv == null || !environmentNames.contains(nextEnv)) {
+      nextEnv = environments.isNotEmpty ? environments.first.name : null;
+    }
+
+    final targetPath = selectRequestPath ?? _selectedRequestPath;
+    final selectedNode = targetPath == null
+        ? null
+        : _findNodeByPath(collections, targetPath);
+
+    setState(() {
+      _collections = collections;
+      _environments = environments;
+      _selectedEnvironment = nextEnv;
+      _selectedRequestPath = selectedNode?.path;
+      _isLoadingWorkspace = false;
+      _workspaceError = null;
+
+      if (selectedNode != null) {
+        final savedDraft = RequestDraft.fromWorkspaceNode(selectedNode);
+        _baselineDraft = savedDraft;
+        if (preserveDirtyEdits &&
+            _dirtyDraftsByPath.containsKey(selectedNode.path)) {
+          _draft = _dirtyDraftsByPath[selectedNode.path]!;
+        } else {
+          _dirtyDraftsByPath.remove(selectedNode.path);
+          _draft = savedDraft;
+        }
+      }
+    });
   }
 
   List<EnvironmentDto> _collectEnvironments(List<CollectionDto> collections) {
@@ -127,21 +158,111 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
   }
 
   void _selectRequest(WorkspaceNodeDto node) {
+    final savedDraft = RequestDraft.fromWorkspaceNode(node);
+    final restored = _dirtyDraftsByPath[node.path] ?? savedDraft;
     setState(() {
       _selectedRequestPath = node.path;
-      _draft = RequestDraft.fromWorkspaceNode(node);
+      _baselineDraft = savedDraft;
+      _draft = restored;
       _response = null;
       _executeError = null;
     });
   }
 
   void _startNewRequest() {
+    const emptyDraft = RequestDraft(method: 'GET', url: '');
     setState(() {
       _selectedRequestPath = null;
-      _draft = const RequestDraft(method: 'GET', url: '');
+      _baselineDraft = emptyDraft;
+      _draft = emptyDraft;
       _response = null;
       _executeError = null;
     });
+  }
+
+  void _updateDraft(RequestDraft Function(RequestDraft) update) {
+    setState(() {
+      _draft = update(_draft);
+      final path = _selectedRequestPath;
+      if (path != null) {
+        if (_draft == _baselineDraft) {
+          _dirtyDraftsByPath.remove(path);
+        } else {
+          _dirtyDraftsByPath[path] = _draft;
+        }
+      }
+    });
+  }
+
+  Future<void> _saveCurrentRequest() async {
+    if (_isSavingRequest || _draft.url.trim().isEmpty) return;
+
+    setState(() => _isSavingRequest = true);
+    try {
+      final payload = SaveRequestPayloadDto(
+        path: _selectedRequestPath,
+        request: _draft.toRequestDto(),
+      );
+      final response = await widget.client.saveRequest(payload);
+      if (!mounted) return;
+      final saved = response.data!;
+      _dirtyDraftsByPath.remove(saved.path);
+      _applyWorkspace(
+        saved.workspace,
+        selectRequestPath: saved.path,
+        preserveDirtyEdits: false,
+      );
+      setState(() => _isSavingRequest = false);
+      _showSnackBar('Saved request to ${saved.path}');
+    } on EngineClientException catch (error) {
+      if (!mounted) return;
+      setState(() => _isSavingRequest = false);
+      _showSnackBar(error.message, isError: true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSavingRequest = false);
+      _showSnackBar('Failed to save request: $error', isError: true);
+    }
+  }
+
+  Future<void> _openEnvironmentEditor() async {
+    EnvironmentDto initialEnv;
+    final isNew = _selectedEnvironment == null;
+
+    if (isNew) {
+      initialEnv = const EnvironmentDto(name: '', schemaVersion: '1');
+    } else {
+      try {
+        final response = await widget.client.environment(_selectedEnvironment!);
+        if (!mounted) return;
+        initialEnv = response.data!;
+      } on EngineClientException catch (error) {
+        if (!mounted) return;
+        _showSnackBar(error.message, isError: true);
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    final saved = await showDialog<SaveEnvironmentResponseDto>(
+      context: context,
+      builder: (context) => EnvironmentEditorDialog(
+        initialEnvironment: initialEnv,
+        isNew: isNew,
+        onSave: (payload) async {
+          final response = await widget.client.saveEnvironment(payload);
+          return response.data!;
+        },
+      ),
+    );
+
+    if (!mounted || saved == null) return;
+    _applyWorkspace(
+      saved.workspace,
+      selectEnvironment: saved.environment.name,
+      preserveDirtyEdits: true,
+    );
+    _showSnackBar('Saved environment to ${saved.path}');
   }
 
   Future<void> _sendRequest() async {
@@ -183,6 +304,21 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
     }
   }
 
+  void _showSnackBar(String message, {bool isError = false}) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final scheme = Theme.of(context).colorScheme;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: isError ? TextStyle(color: scheme.onErrorContainer) : null,
+        ),
+        backgroundColor: isError ? scheme.errorContainer : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -198,10 +334,12 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
               environments: _environments,
               selectedEnvironment: _selectedEnvironment,
               selectedRequestPath: _selectedRequestPath,
+              dirtyRequestPaths: _dirtyDraftsByPath.keys.toSet(),
               isLoading: _isLoadingWorkspace,
               errorMessage: _workspaceError,
               onEnvironmentChanged: (env) =>
                   setState(() => _selectedEnvironment = env),
+              onEditEnvironment: _openEnvironmentEditor,
               onReload: () => _loadWorkspace(reload: true),
               onSelectRequest: _selectRequest,
               onNewRequest: _startNewRequest,
@@ -230,7 +368,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final totalHeight = constraints.maxHeight;
-                final dividerHeight = 6.0;
+                const dividerHeight = 6.0;
                 final usableHeight = (totalHeight - dividerHeight).clamp(
                   200.0,
                   double.infinity,
@@ -250,9 +388,11 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                         draft: _draft,
                         activeEnvironment: _selectedEnvironment,
                         isSending: _isSending,
-                        onChanged: (update) =>
-                            setState(() => _draft = update(_draft)),
+                        isDirty: _isCurrentDraftDirty,
+                        isSaving: _isSavingRequest,
+                        onChanged: _updateDraft,
                         onSend: _sendRequest,
+                        onSave: _saveCurrentRequest,
                       ),
                     ),
                     MouseRegion(

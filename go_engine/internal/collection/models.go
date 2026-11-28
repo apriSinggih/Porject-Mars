@@ -24,16 +24,17 @@ type AuthConfig struct {
 
 // Environment represents an environment variable set in environments/*.yaml.
 type Environment struct {
-	SchemaVersion string            `yaml:"schema_version"`
+	SchemaVersion string            `yaml:"schema_version,omitempty"`
 	Name          string            `yaml:"name"`
-	Variables     map[string]string `yaml:"variables"`
+	Variables     map[string]string `yaml:"variables,omitempty"`
 }
 
 // Workspace is the collection configuration and all request definitions in a workspace.
 type Workspace struct {
-	Collection   Collection
-	Environments map[string]Environment
-	Requests     []WorkspaceRequest
+	Collection       Collection
+	Environments     map[string]Environment
+	EnvironmentFiles map[string]string
+	Requests         []WorkspaceRequest
 }
 
 // WorkspaceRequest associates a request definition with its workspace-relative file path.
@@ -44,14 +45,14 @@ type WorkspaceRequest struct {
 
 // RequestSpec represents a saved HTTP request definition.
 type RequestSpec struct {
-	ID          string           `yaml:"id"`
-	Name        string           `yaml:"name"`
+	ID          string           `yaml:"id,omitempty"`
+	Name        string           `yaml:"name,omitempty"`
 	Method      string           `yaml:"method"`
 	URL         string           `yaml:"url"`
-	QueryParams []KeyValue       `yaml:"params"`
-	Headers     []KeyValue       `yaml:"headers"`
-	Body        RequestBody      `yaml:"body"`
-	Options     ExecutionOptions `yaml:"options"`
+	QueryParams []KeyValue       `yaml:"params,omitempty"`
+	Headers     []KeyValue       `yaml:"headers,omitempty"`
+	Body        RequestBody      `yaml:"body,omitempty"`
+	Options     ExecutionOptions `yaml:"options,omitempty"`
 }
 
 // KeyValue represents one query parameter or HTTP header.
@@ -62,16 +63,16 @@ type KeyValue struct {
 
 // RequestBody describes the body format, mode, and raw content.
 type RequestBody struct {
-	Type string `yaml:"type"`
-	Mode string `yaml:"mode"`
-	Raw  string `yaml:"raw"`
+	Type string `yaml:"type,omitempty"`
+	Mode string `yaml:"mode,omitempty"`
+	Raw  string `yaml:"raw,omitempty"`
 }
 
 // ExecutionOptions configures how a request is sent.
 type ExecutionOptions struct {
-	Timeout            string `yaml:"timeout"`
-	FollowRedirects    bool   `yaml:"follow_redirects"`
-	InsecureSkipVerify bool   `yaml:"insecure_skip_verify"`
+	Timeout            string `yaml:"timeout,omitempty"`
+	FollowRedirects    bool   `yaml:"follow_redirects,omitempty"`
+	InsecureSkipVerify bool   `yaml:"insecure_skip_verify,omitempty"`
 }
 
 // TimingMetrics stores request phase durations in milliseconds.

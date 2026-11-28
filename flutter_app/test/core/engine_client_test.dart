@@ -365,4 +365,86 @@ void main() {
       ),
     );
   });
+
+  test('saveRequest and saveEnvironment send bearer token and parse responses', () async {
+    JsonMap? receivedBody;
+    String? receivedMethod;
+    String? receivedAuth;
+
+    customHandler = (request) async {
+      receivedMethod = request.method;
+      receivedAuth = request.headers.value(HttpHeaders.authorizationHeader);
+      final bodyText = await utf8.decoder.bind(request).join();
+      receivedBody = bodyText.isEmpty ? null : jsonDecode(bodyText) as JsonMap;
+      request.response.headers.contentType = ContentType.json;
+
+      if (request.uri.path == '/api/requests') {
+        request.response.write(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'path': 'requests/users/get-user.yaml',
+              'workspace': {'collections': []},
+            },
+          }),
+        );
+      } else if (request.uri.path == '/api/environments/local') {
+        request.response.write(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'name': 'local',
+              'schema_version': '1',
+              'variables': {'BASE_URL': 'http://127.0.0.1:8080'},
+            },
+          }),
+        );
+      } else if (request.uri.path == '/api/environments') {
+        request.response.write(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'path': 'environments/local.yaml',
+              'environment': {
+                'name': 'local',
+                'schema_version': '1',
+                'variables': {'BASE_URL': 'http://127.0.0.1:9090'},
+              },
+              'workspace': {'collections': []},
+            },
+          }),
+        );
+      }
+      await request.response.close();
+    };
+
+    final savedReq = await client.saveRequest(
+      const SaveRequestPayloadDto(
+        path: 'requests/users/get-user.yaml',
+        request: RequestDto(method: 'GET', url: '{{BASE_URL}}/users/1'),
+      ),
+    );
+    expect(receivedMethod, 'PUT');
+    expect(receivedAuth, 'Bearer test-token');
+    expect(receivedBody?['path'], 'requests/users/get-user.yaml');
+    expect(savedReq.data?.path, 'requests/users/get-user.yaml');
+
+    final loadedEnv = await client.environment('local');
+    expect(receivedMethod, 'GET');
+    expect(loadedEnv.data?.variables['BASE_URL'], 'http://127.0.0.1:8080');
+
+    final savedEnv = await client.saveEnvironment(
+      const SaveEnvironmentPayloadDto(
+        name: 'local',
+        variables: {'BASE_URL': 'http://127.0.0.1:9090'},
+      ),
+    );
+    expect(receivedMethod, 'PUT');
+    expect(receivedAuth, 'Bearer test-token');
+    expect(savedEnv.data?.path, 'environments/local.yaml');
+    expect(
+      savedEnv.data?.environment.variables['BASE_URL'],
+      'http://127.0.0.1:9090',
+    );
+  });
 }

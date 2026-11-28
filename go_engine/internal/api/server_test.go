@@ -217,6 +217,88 @@ func TestGenerateSessionToken(t *testing.T) {
 	}
 }
 
+func TestSaveRequestAndEnvironmentEndpoints(t *testing.T) {
+	workspacePath := createWorkspace(t, "http://example.test")
+	server := NewServer(0, workspacePath, testSessionToken)
+
+	// Unauthenticated save must be rejected.
+	unauth := serveWithToken(t, server, http.MethodPut, "/api/requests", SaveRequestPayload{
+		Path:    "requests/users/get.yaml",
+		Request: RequestDTO{Method: "GET", URL: "{{BASE_URL}}/updated"},
+	}, "")
+	if unauth.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated PUT /api/requests status = %d, want 401", unauth.Code)
+	}
+
+	// Invalid request spec must return 400 and leave existing file intact.
+	invalid := serve(t, server, http.MethodPut, "/api/requests", SaveRequestPayload{
+		Path:    "requests/users/get.yaml",
+		Request: RequestDTO{Method: "GET", URL: ""},
+	})
+	if invalid.Code != http.StatusBadRequest {
+		t.Fatalf("invalid PUT /api/requests status = %d, want 400", invalid.Code)
+	}
+
+	// Valid request save persists to YAML and updates workspace cache.
+	saveReq := serve(t, server, http.MethodPut, "/api/requests", SaveRequestPayload{
+		Path: "requests/users/get.yaml",
+		Request: RequestDTO{
+			ID:     "saved-get",
+			Name:   "Saved Get Updated",
+			Method: "POST",
+			URL:    "{{BASE_URL}}/items/new",
+			Body:   RequestBodyDTO{Type: "json", Mode: "raw", Raw: `{"ok":true}`},
+		},
+	})
+	if saveReq.Code != http.StatusOK {
+		t.Fatalf("PUT /api/requests status = %d: %s", saveReq.Code, saveReq.Body)
+	}
+	var savedReqResp APIResponse[SaveRequestResponse]
+	if err := json.Unmarshal(saveReq.Body.Bytes(), &savedReqResp); err != nil {
+		t.Fatalf("decode save request response: %v", err)
+	}
+	if !savedReqResp.Success || savedReqResp.Data == nil || savedReqResp.Data.Path != "requests/users/get.yaml" {
+		t.Fatalf("save request response = %+v", savedReqResp)
+	}
+	updatedNode := savedReqResp.Data.Workspace.Collections[0].RequestTree[0].Children[0]
+	if updatedNode.Name != "Saved Get Updated" || updatedNode.Method != "POST" || updatedNode.Request == nil || updatedNode.Request.URL != "{{BASE_URL}}/items/new" {
+		t.Errorf("updated node = %+v", updatedNode)
+	}
+
+	// Fetch environment with variables.
+	getEnv := serve(t, server, http.MethodGet, "/api/environments/local", nil)
+	if getEnv.Code != http.StatusOK {
+		t.Fatalf("GET /api/environments/local status = %d: %s", getEnv.Code, getEnv.Body)
+	}
+	var envResp APIResponse[EnvironmentDTO]
+	if err := json.Unmarshal(getEnv.Body.Bytes(), &envResp); err != nil {
+		t.Fatalf("decode get environment response: %v", err)
+	}
+	if envResp.Data == nil || envResp.Data.Variables["BASE_URL"] != "http://example.test" {
+		t.Fatalf("environment response = %+v", envResp)
+	}
+
+	// Update existing environment atomically.
+	saveEnv := serve(t, server, http.MethodPut, "/api/environments", SaveEnvironmentPayload{
+		Name: "local",
+		Variables: map[string]string{
+			"BASE_URL": "http://127.0.0.1:9090",
+			"QUERY":    "updated",
+		},
+	})
+	if saveEnv.Code != http.StatusOK {
+		t.Fatalf("PUT /api/environments status = %d: %s", saveEnv.Code, saveEnv.Body)
+	}
+	var savedEnvResp APIResponse[SaveEnvironmentResponse]
+	if err := json.Unmarshal(saveEnv.Body.Bytes(), &savedEnvResp); err != nil {
+		t.Fatalf("decode save environment response: %v", err)
+	}
+	if savedEnvResp.Data == nil || savedEnvResp.Data.Path != "environments/local.yaml" ||
+		savedEnvResp.Data.Environment.Variables["BASE_URL"] != "http://127.0.0.1:9090" {
+		t.Fatalf("save environment response = %+v", savedEnvResp)
+	}
+}
+
 type listenerWithAddr struct {
 	addr net.Addr
 }

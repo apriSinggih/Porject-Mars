@@ -9,6 +9,7 @@ class EnvironmentSelector extends StatelessWidget {
     required this.selectedEnvironment,
     required this.onChanged,
     required this.onReload,
+    required this.onEditEnvironment,
     this.isLoading = false,
   });
 
@@ -16,6 +17,7 @@ class EnvironmentSelector extends StatelessWidget {
   final String? selectedEnvironment;
   final ValueChanged<String?> onChanged;
   final VoidCallback onReload;
+  final VoidCallback onEditEnvironment;
   final bool isLoading;
 
   @override
@@ -53,6 +55,20 @@ class EnvironmentSelector extends StatelessWidget {
                     letterSpacing: 0.8,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
+                ),
+              ),
+              IconButton(
+                key: const Key('edit-environment-button'),
+                tooltip: effectiveSelection == null
+                    ? 'Create environment'
+                    : 'Edit environment variables',
+                onPressed: isLoading ? null : onEditEnvironment,
+                visualDensity: VisualDensity.compact,
+                iconSize: 17,
+                icon: Icon(
+                  effectiveSelection == null
+                      ? Icons.add_circle_outline
+                      : Icons.tune,
                 ),
               ),
               IconButton(

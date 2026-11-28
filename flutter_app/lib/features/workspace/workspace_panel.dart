@@ -11,9 +11,11 @@ class WorkspacePanel extends StatefulWidget {
     required this.environments,
     required this.selectedEnvironment,
     required this.selectedRequestPath,
+    required this.dirtyRequestPaths,
     required this.isLoading,
     required this.errorMessage,
     required this.onEnvironmentChanged,
+    required this.onEditEnvironment,
     required this.onReload,
     required this.onSelectRequest,
     required this.onNewRequest,
@@ -23,9 +25,11 @@ class WorkspacePanel extends StatefulWidget {
   final List<EnvironmentDto> environments;
   final String? selectedEnvironment;
   final String? selectedRequestPath;
+  final Set<String> dirtyRequestPaths;
   final bool isLoading;
   final String? errorMessage;
   final ValueChanged<String?> onEnvironmentChanged;
+  final VoidCallback onEditEnvironment;
   final VoidCallback onReload;
   final ValueChanged<WorkspaceNodeDto> onSelectRequest;
   final VoidCallback onNewRequest;
@@ -60,6 +64,7 @@ class _WorkspacePanelState extends State<WorkspacePanel> {
             environments: widget.environments,
             selectedEnvironment: widget.selectedEnvironment,
             onChanged: widget.onEnvironmentChanged,
+            onEditEnvironment: widget.onEditEnvironment,
             onReload: widget.onReload,
             isLoading: widget.isLoading,
           ),
@@ -231,11 +236,13 @@ class _WorkspacePanelState extends State<WorkspacePanel> {
     }
 
     final isSelected = widget.selectedRequestPath == node.path;
+    final isDirty = widget.dirtyRequestPaths.contains(node.path);
     return [
       _RequestTile(
         node: node,
         depth: depth,
         isSelected: isSelected,
+        isDirty: isDirty,
         onTap: () => widget.onSelectRequest(node),
       ),
     ];
@@ -352,12 +359,14 @@ class _RequestTile extends StatelessWidget {
     required this.node,
     required this.depth,
     required this.isSelected,
+    required this.isDirty,
     required this.onTap,
   });
 
   final WorkspaceNodeDto node;
   final int depth;
   final bool isSelected;
+  final bool isDirty;
   final VoidCallback onTap;
 
   @override
@@ -391,6 +400,20 @@ class _RequestTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (isDirty)
+                Tooltip(
+                  message: 'Unsaved changes',
+                  child: Container(
+                    key: Key('dirty-dot-${node.path}'),
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(left: 6),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFB45309),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

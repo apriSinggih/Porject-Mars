@@ -44,8 +44,9 @@ func (l *Loader) LoadWorkspace() (*Workspace, error) {
 	}
 
 	workspace := &Workspace{
-		Collection:   *collection,
-		Environments: make(map[string]Environment),
+		Collection:       *collection,
+		Environments:     make(map[string]Environment),
+		EnvironmentFiles: make(map[string]string),
 	}
 
 	environmentFiles, err := yamlFiles(filepath.Join(l.WorkspaceDir, "environments"))
@@ -63,7 +64,12 @@ func (l *Loader) LoadWorkspace() (*Workspace, error) {
 		if _, exists := workspace.Environments[environment.Name]; exists {
 			return nil, fmt.Errorf("duplicate environment name %q in file %q", environment.Name, path)
 		}
+		relativePath, err := filepath.Rel(l.WorkspaceDir, path)
+		if err != nil {
+			return nil, fmt.Errorf("make environment path relative for %q: %w", path, err)
+		}
 		workspace.Environments[environment.Name] = environment
+		workspace.EnvironmentFiles[environment.Name] = filepath.ToSlash(relativePath)
 	}
 
 	requestFiles, err := yamlFiles(filepath.Join(l.WorkspaceDir, "requests"))

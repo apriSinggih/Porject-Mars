@@ -177,8 +177,35 @@ type CollectionDTO struct {
 }
 
 type EnvironmentDTO struct {
-	Name          string `json:"name"`
-	SchemaVersion string `json:"schema_version,omitempty"`
+	Name          string            `json:"name"`
+	SchemaVersion string            `json:"schema_version,omitempty"`
+	Variables     map[string]string `json:"variables,omitempty"`
+}
+
+// SaveRequestPayload is the JSON body for PUT /api/requests.
+type SaveRequestPayload struct {
+	Path    string     `json:"path,omitempty"`
+	Request RequestDTO `json:"request"`
+}
+
+// SaveRequestResponse returns the saved request path and refreshed workspace tree.
+type SaveRequestResponse struct {
+	Path      string       `json:"path"`
+	Workspace WorkspaceDTO `json:"workspace"`
+}
+
+// SaveEnvironmentPayload is the JSON body for PUT /api/environments.
+type SaveEnvironmentPayload struct {
+	Name          string            `json:"name"`
+	SchemaVersion string            `json:"schema_version,omitempty"`
+	Variables     map[string]string `json:"variables"`
+}
+
+// SaveEnvironmentResponse returns the saved environment and refreshed workspace tree.
+type SaveEnvironmentResponse struct {
+	Path        string         `json:"path"`
+	Environment EnvironmentDTO `json:"environment"`
+	Workspace   WorkspaceDTO   `json:"workspace"`
 }
 
 type WorkspaceNodeDTO struct {
