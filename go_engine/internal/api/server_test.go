@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,9 +14,11 @@ import (
 	"testing"
 )
 
+const testSessionToken = "test-session-token"
+
 func TestHealthAndWorkspaceEndpoints(t *testing.T) {
 	workspacePath := createWorkspace(t, "http://example.test")
-	server := NewServer(0, workspacePath)
+	server := NewServer(0, workspacePath, testSessionToken)
 
 	healthResponse := serve(t, server, http.MethodGet, "/health", nil)
 	if healthResponse.Code != http.StatusOK {
@@ -70,7 +73,7 @@ func TestExecuteEndpointAdHocAndSavedRequest(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	server := NewServer(0, createWorkspace(t, upstream.URL))
+	server := NewServer(0, createWorkspace(t, upstream.URL), testSessionToken)
 	requests := []ExecuteRequest{
 		{
 			Request: &RequestDTO{
@@ -100,7 +103,7 @@ func TestExecuteEndpointAdHocAndSavedRequest(t *testing.T) {
 
 func TestWorkspaceReloadAndStructuredExecuteError(t *testing.T) {
 	workspacePath := createWorkspace(t, "http://example.test")
-	server := NewServer(0, workspacePath)
+	server := NewServer(0, workspacePath, testSessionToken)
 
 	_ = serve(t, server, http.MethodGet, "/api/workspace", nil)
 	collectionPath := filepath.Join(workspacePath, "collection.yaml")
@@ -132,6 +135,56 @@ func TestWorkspaceReloadAndStructuredExecuteError(t *testing.T) {
 	}
 	if failure.Success || failure.Error == nil || failure.Error.Code != "environment_not_found" {
 		t.Errorf("error response = %+v", failure)
+	}
+}
+
+func TestAPIRoutesRequireBearerToken(t *testing.T) {
+	server := NewServer(0, t.TempDir(), testSessionToken)
+	for _, token := range []string{"", "wrong-token"} {
+		response := serveWithToken(t, server, http.MethodGet, "/api/workspace", nil, token)
+		if response.Code != http.StatusUnauthorized {
+			t.Errorf("GET /api/workspace with token %q status = %d, want %d", token, response.Code, http.StatusUnauthorized)
+		}
+		if got := response.Header().Get("WWW-Authenticate"); got != "Bearer" {
+			t.Errorf("WWW-Authenticate = %q, want %q", got, "Bearer")
+		}
+	}
+
+	healthResponse := serveWithToken(t, server, http.MethodGet, "/health", nil, "")
+	if healthResponse.Code != http.StatusOK {
+		t.Errorf("unauthenticated GET /health status = %d, want %d", healthResponse.Code, http.StatusOK)
+	}
+}
+
+func TestStartRequiresSessionToken(t *testing.T) {
+	server := NewServer(0, "", "")
+	if err := server.Start(); err == nil {
+		t.Fatal("Start() error = nil, want missing token error")
+	}
+}
+
+func TestServerBindsToLoopback(t *testing.T) {
+	server := NewServer(0, "", testSessionToken)
+	host, _, err := net.SplitHostPort(server.addr)
+	if err != nil {
+		t.Fatalf("parse server address %q: %v", server.addr, err)
+	}
+	if host != "127.0.0.1" {
+		t.Fatalf("server host = %q, want 127.0.0.1", host)
+	}
+}
+
+func TestGenerateSessionToken(t *testing.T) {
+	first, err := GenerateSessionToken()
+	if err != nil {
+		t.Fatalf("GenerateSessionToken() error = %v", err)
+	}
+	second, err := GenerateSessionToken()
+	if err != nil {
+		t.Fatalf("GenerateSessionToken() error = %v", err)
+	}
+	if len(first) != 43 || first == second || strings.ContainsAny(first, "+/=") {
+		t.Errorf("generated token is not a unique URL-safe 256-bit token: %q / %q", first, second)
 	}
 }
 
@@ -177,6 +230,10 @@ params:
 }
 
 func serve(t *testing.T, server *Server, method, target string, payload any) *httptest.ResponseRecorder {
+	return serveWithToken(t, server, method, target, payload, testSessionToken)
+}
+
+func serveWithToken(t *testing.T, server *Server, method, target string, payload any, token string) *httptest.ResponseRecorder {
 	t.Helper()
 	var body io.Reader
 	if payload != nil {
@@ -187,6 +244,9 @@ func serve(t *testing.T, server *Server, method, target string, payload any) *ht
 		body = bytes.NewReader(encoded)
 	}
 	request := httptest.NewRequest(method, target, body)
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
 	response := httptest.NewRecorder()
 	server.httpServer.Handler.ServeHTTP(response, request)
 	return response

@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,12 +21,13 @@ import (
 	"mars/go_engine/internal/runner"
 )
 
-const Version = "dev"
+var Version = "dev"
 
 // Server exposes the local HTTP IPC interface bound strictly to 127.0.0.1.
 type Server struct {
 	addr            string
 	workspace       string
+	token           string
 	httpServer      *http.Server
 	runner          *runner.Runner
 	workspaceMu     sync.RWMutex
@@ -31,18 +35,21 @@ type Server struct {
 }
 
 // NewServer creates a local HTTP server bound to 127.0.0.1 on the given port.
-func NewServer(port int, workspace string) *Server {
+func NewServer(port int, workspace, token string) *Server {
 	s := &Server{
 		addr:      fmt.Sprintf("127.0.0.1:%d", port),
 		workspace: workspace,
+		token:     strings.TrimSpace(token),
 		runner:    runner.New(),
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
-	mux.HandleFunc("GET /api/workspace", s.handleWorkspace)
-	mux.HandleFunc("POST /api/execute", s.handleExecute)
-	mux.HandleFunc("POST /api/workspace/reload", s.handleWorkspaceReload)
+	apiMux := http.NewServeMux()
+	apiMux.HandleFunc("GET /api/workspace", s.handleWorkspace)
+	apiMux.HandleFunc("POST /api/execute", s.handleExecute)
+	apiMux.HandleFunc("POST /api/workspace/reload", s.handleWorkspaceReload)
+	mux.Handle("/api/", s.authenticate(apiMux))
 
 	s.httpServer = &http.Server{
 		Addr:              s.addr,
@@ -55,6 +62,9 @@ func NewServer(port int, workspace string) *Server {
 
 // Start binds to 127.0.0.1 and begins serving requests.
 func (s *Server) Start() error {
+	if len(strings.Fields(s.token)) != 1 {
+		return fmt.Errorf("session token is required and must not contain whitespace")
+	}
 	ln, err := net.Listen("tcp", s.addr)
 	if err != nil {
 		return err
@@ -63,9 +73,31 @@ func (s *Server) Start() error {
 	return s.httpServer.Serve(ln)
 }
 
+// GenerateSessionToken returns a cryptographically random URL-safe token.
+func GenerateSessionToken() (string, error) {
+	random := make([]byte, 32)
+	if _, err := rand.Read(random); err != nil {
+		return "", fmt.Errorf("generate session token: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(random), nil
+}
+
 // Shutdown gracefully stops the HTTP server.
 func (s *Server) Shutdown(ctx context.Context) error {
 	return s.httpServer.Shutdown(ctx)
+}
+
+func (s *Server) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fields := strings.Fields(r.Header.Get("Authorization"))
+		if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") ||
+			subtle.ConstantTimeCompare([]byte(fields[1]), []byte(s.token)) != 1 {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			writeError(w, http.StatusUnauthorized, "unauthorized", "missing or invalid bearer token")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
