@@ -15,3 +15,9 @@ Run the engine with `--workspace <path>`. The default `--port 0` asks the OS for
 an available port; the engine prints `{"status":"ready","port":<port>}` to
 stdout after binding. It shuts down gracefully on `SIGINT`/`SIGTERM` and when
 its parent process exits.
+
+## Flutter Desktop
+
+Linux desktop scaffold and modular Dart source live in `flutter_app/`. Run it
+with `cd flutter_app && flutter run -d linux`; see [flutter_app/README.md](./flutter_app/README.md)
+for the source layout and Linux build command.
