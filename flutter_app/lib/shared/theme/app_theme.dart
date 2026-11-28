@@ -1,30 +1,31 @@
 import 'package:flutter/material.dart';
 
-/// Soft pastel Claymorphism palette for both Light and Dark modes.
+/// Clean, modern pastel palette with crisp 1px borders and soft vertical
+/// ambient shadows for both Light and Dark modes.
 abstract final class AppPalette {
-  // Light pastel clay tokens.
-  static const Color backgroundDeep = Color(0xFFEBE7F5);
-  static const Color surfaceSolid = Color(0xFFF7F5FC);
-  static const Color surfaceElevated = Color(0xFFFFFFFF);
-  static const Color borderSubtle = Color(0xFFE3DDF2);
-  static const Color borderStrong = Color(0xFFD0C7E8);
-  static const Color clayShadowDark = Color(0x24524678);
+  // Light mode: airy lavender-slate canvas, crisp white panels, recessed inputs.
+  static const Color backgroundDeep = Color(0xFFF2F0F7);
+  static const Color surfaceSolid = Color(0xFFFFFFFF);
+  static const Color surfaceElevated = Color(0xFFF8F7FC);
+  static const Color borderSubtle = Color(0xFFE6E2F0);
+  static const Color borderStrong = Color(0xFFD5CFE6);
+  static const Color clayShadowDark = Color(0x122A2244);
 
-  static const Color textPrimary = Color(0xFF1F2336);
-  static const Color textMuted = Color(0xFF5A617A);
-  static const Color textHint = Color(0xFF8B91AA);
+  static const Color textPrimary = Color(0xFF1C1F30);
+  static const Color textMuted = Color(0xFF5D647D);
+  static const Color textHint = Color(0xFF8E95AD);
 
-  // Dark pastel clay tokens.
-  static const Color darkBackgroundDeep = Color(0xFF161622);
-  static const Color darkSurfaceSolid = Color(0xFF1E1F2E);
-  static const Color darkSurfaceElevated = Color(0xFF26283B);
-  static const Color darkBorderSubtle = Color(0xFF31344D);
-  static const Color darkBorderStrong = Color(0xFF424666);
-  static const Color darkClayShadow = Color(0x4D060710);
+  // Dark mode: deep calm nocturnal slate, subtle 1px borders.
+  static const Color darkBackgroundDeep = Color(0xFF11121A);
+  static const Color darkSurfaceSolid = Color(0xFF181924);
+  static const Color darkSurfaceElevated = Color(0xFF1F2130);
+  static const Color darkBorderSubtle = Color(0xFF282B3D);
+  static const Color darkBorderStrong = Color(0xFF363A52);
+  static const Color darkClayShadow = Color(0x3805060C);
 
-  static const Color darkTextPrimary = Color(0xFFEDEBF6);
-  static const Color darkTextMuted = Color(0xFFA5A8C2);
-  static const Color darkTextHint = Color(0xFF737794);
+  static const Color darkTextPrimary = Color(0xFFEEEcf7);
+  static const Color darkTextMuted = Color(0xFFA2A6C0);
+  static const Color darkTextHint = Color(0xFF6F748F);
 
   // Pastel accents.
   static const Color softPink = Color(0xFFF4B0C7);
@@ -35,7 +36,7 @@ abstract final class AppPalette {
   static const Color coral = Color(0xFFF09AA8);
 
   // Light semantic inks.
-  static const Color success = Color(0xFF197A4F);
+  static const Color success = Color(0xFF17784D);
   static const Color info = Color(0xFF285BB5);
   static const Color warning = Color(0xFF9E5114);
   static const Color danger = Color(0xFFB32942);
@@ -86,7 +87,7 @@ class AppClayColors extends ThemeExtension<AppClayColors> {
     panelBorderStrong: AppPalette.borderStrong,
     clayShadow: AppPalette.clayShadowDark,
     dropdownSurface: Colors.white,
-    sendBorder: Color(0xFF3662BA),
+    sendBorder: Color(0xFF3D6AC4),
     successInk: AppPalette.success,
     infoInk: AppPalette.info,
     warningInk: AppPalette.warning,
@@ -101,7 +102,7 @@ class AppClayColors extends ThemeExtension<AppClayColors> {
     panelBorderStrong: AppPalette.darkBorderStrong,
     clayShadow: AppPalette.darkClayShadow,
     dropdownSurface: AppPalette.darkSurfaceElevated,
-    sendBorder: Color(0xFF6A94EB),
+    sendBorder: Color(0xFF5D87DE),
     successInk: AppPalette.darkSuccess,
     infoInk: AppPalette.darkInfo,
     warningInk: AppPalette.darkWarning,
@@ -178,11 +179,11 @@ abstract final class AppTheme {
       brightness: Brightness.light,
       primary: Color(0xFF4778D6),
       onPrimary: Colors.white,
-      primaryContainer: Color(0xFFE2ECFF),
+      primaryContainer: Color(0xFFE8F0FE),
       onPrimaryContainer: Color(0xFF14274E),
       secondary: Color(0xFFD46B92),
       onSecondary: Colors.white,
-      secondaryContainer: Color(0xFFFCE6EE),
+      secondaryContainer: Color(0xFFFCE8F0),
       onSecondaryContainer: Color(0xFF471629),
       tertiary: Color(0xFFD67E3E),
       onTertiary: Colors.white,
@@ -190,19 +191,19 @@ abstract final class AppTheme {
       onTertiaryContainer: Color(0xFF472309),
       error: AppPalette.danger,
       onError: Colors.white,
-      errorContainer: Color(0xFFFDE5E9),
+      errorContainer: Color(0xFFFDE7EB),
       onErrorContainer: Color(0xFF5C101E),
       surface: AppPalette.surfaceSolid,
       onSurface: AppPalette.textPrimary,
       onSurfaceVariant: AppPalette.textMuted,
-      surfaceContainerLowest: Color(0xFFFFFFFF),
-      surfaceContainerLow: Color(0xFFF7F5FC),
-      surfaceContainer: Color(0xFFF1EDF9),
-      surfaceContainerHigh: Color(0xFFEAE4F5),
-      surfaceContainerHighest: Color(0xFFE2DAF0),
+      surfaceContainerLowest: AppPalette.surfaceElevated,
+      surfaceContainerLow: AppPalette.surfaceElevated,
+      surfaceContainer: Color(0xFFF2EFFA),
+      surfaceContainerHigh: Color(0xFFEBE7F5),
+      surfaceContainerHighest: Color(0xFFE3DDF0),
       outline: AppPalette.borderStrong,
       outlineVariant: AppPalette.borderSubtle,
-      shadow: Color(0xFF524678),
+      shadow: Color(0xFF2A2244),
       scrim: Colors.black,
       inverseSurface: AppPalette.textPrimary,
       onInverseSurface: Colors.white,
@@ -210,16 +211,16 @@ abstract final class AppTheme {
     );
 
     final fieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: AppPalette.borderSubtle, width: 2),
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppPalette.borderSubtle),
     );
 
     final softPinkHover = WidgetStateProperty.resolveWith<Color?>((states) {
       if (states.contains(WidgetState.hovered)) {
-        return AppPalette.softPink.withValues(alpha: 0.20);
+        return AppPalette.softPink.withValues(alpha: 0.18);
       }
       if (states.contains(WidgetState.pressed)) {
-        return AppPalette.softPink.withValues(alpha: 0.28);
+        return AppPalette.softPink.withValues(alpha: 0.26);
       }
       return null;
     });
@@ -229,25 +230,25 @@ abstract final class AppTheme {
       brightness: Brightness.light,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppPalette.backgroundDeep,
-      canvasColor: AppPalette.surfaceElevated,
+      canvasColor: Colors.white,
       dividerColor: AppPalette.borderSubtle,
-      hoverColor: AppPalette.softPink.withValues(alpha: 0.16),
-      highlightColor: AppPalette.softPink.withValues(alpha: 0.18),
-      splashColor: AppPalette.softPink.withValues(alpha: 0.22),
+      hoverColor: AppPalette.softPink.withValues(alpha: 0.14),
+      highlightColor: AppPalette.softPink.withValues(alpha: 0.16),
+      splashColor: AppPalette.softPink.withValues(alpha: 0.20),
       extensions: const [AppClayColors.light],
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppPalette.surfaceElevated,
         hintStyle: const TextStyle(color: AppPalette.textHint),
         labelStyle: const TextStyle(color: AppPalette.textMuted),
         helperStyle: const TextStyle(color: AppPalette.textMuted),
         border: fieldBorder,
         enabledBorder: fieldBorder,
         disabledBorder: fieldBorder.copyWith(
-          borderSide: const BorderSide(color: Color(0xFFECE8F5), width: 2),
+          borderSide: const BorderSide(color: Color(0xFFEEEBF6)),
         ),
         focusedBorder: fieldBorder.copyWith(
-          borderSide: const BorderSide(color: Color(0xFF5F8FE8), width: 2.5),
+          borderSide: const BorderSide(color: Color(0xFF4778D6), width: 1.5),
         ),
       ),
       tabBarTheme: TabBarThemeData(
@@ -255,8 +256,8 @@ abstract final class AppTheme {
         unselectedLabelColor: AppPalette.textMuted,
         overlayColor: softPinkHover,
         indicator: UnderlineTabIndicator(
-          borderRadius: BorderRadius.circular(3),
-          borderSide: const BorderSide(color: Color(0xFFD46B92), width: 3),
+          borderRadius: BorderRadius.circular(2),
+          borderSide: const BorderSide(color: Color(0xFFD46B92), width: 2.5),
         ),
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
@@ -265,16 +266,16 @@ abstract final class AppTheme {
         style: ButtonStyle(
           overlayColor: softPinkHover,
           shape: WidgetStateProperty.all(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           side: WidgetStateProperty.all(
-            const BorderSide(color: AppPalette.borderSubtle, width: 2),
+            const BorderSide(color: AppPalette.borderSubtle),
           ),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return const Color(0xFFE2ECFF);
+              return const Color(0xFFE8F0FE);
             }
-            return Colors.white;
+            return AppPalette.surfaceElevated;
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
@@ -288,12 +289,12 @@ abstract final class AppTheme {
         menuStyle: MenuStyle(
           backgroundColor: WidgetStateProperty.all(Colors.white),
           surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
-          elevation: WidgetStateProperty.all(8),
+          elevation: WidgetStateProperty.all(6),
           shadowColor: WidgetStateProperty.all(AppPalette.clayShadowDark),
           shape: WidgetStateProperty.all(
             RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppPalette.borderSubtle, width: 2),
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppPalette.borderSubtle),
             ),
           ),
         ),
@@ -301,31 +302,31 @@ abstract final class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
+        elevation: 6,
         shadowColor: AppPalette.clayShadowDark,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppPalette.borderSubtle, width: 2),
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppPalette.borderSubtle),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppPalette.surfaceSolid,
+        backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppPalette.borderStrong, width: 2.5),
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppPalette.borderSubtle),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppPalette.textPrimary,
         contentTextStyle: const TextStyle(color: Colors.white),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: AppPalette.textPrimary,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
         ),
         textStyle: const TextStyle(color: Colors.white, fontSize: 12),
       ),
@@ -336,7 +337,7 @@ abstract final class AppTheme {
           elevation: 0,
           overlayColor: AppPalette.softPink,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
           ),
         ),
       ),
@@ -345,9 +346,9 @@ abstract final class AppTheme {
           foregroundColor: AppPalette.textPrimary,
           backgroundColor: Colors.white,
           overlayColor: AppPalette.softPink,
-          side: const BorderSide(color: AppPalette.borderSubtle, width: 2),
+          side: const BorderSide(color: AppPalette.borderSubtle),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
           ),
         ),
       ),
@@ -366,7 +367,7 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return const Color(0xFFD46B92);
           }
-          return const Color(0xFFE3DDF2);
+          return const Color(0xFFE6E2F0);
         }),
       ),
       checkboxTheme: CheckboxThemeData(
@@ -377,15 +378,15 @@ abstract final class AppTheme {
           return Colors.white;
         }),
         checkColor: WidgetStateProperty.all(Colors.white),
-        side: const BorderSide(color: AppPalette.borderStrong, width: 2),
+        side: const BorderSide(color: AppPalette.borderStrong, width: 1.5),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: Color(0xFFD46B92),
-        linearTrackColor: Color(0xFFE3DDF2),
+        linearTrackColor: Color(0xFFE6E2F0),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.all(AppPalette.borderStrong),
-        radius: const Radius.circular(12),
+        radius: const Radius.circular(8),
       ),
     );
   }
@@ -395,28 +396,28 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       primary: AppPalette.blue,
       onPrimary: Color(0xFF101B36),
-      primaryContainer: Color(0xFF283454),
+      primaryContainer: Color(0xFF24304D),
       onPrimaryContainer: Color(0xFFE0EBFF),
       secondary: AppPalette.softPink,
       onSecondary: Color(0xFF331120),
-      secondaryContainer: Color(0xFF3A2538),
+      secondaryContainer: Color(0xFF362234),
       onSecondaryContainer: Color(0xFFFCE6EE),
       tertiary: AppPalette.orange,
       onTertiary: Color(0xFF331C0A),
-      tertiaryContainer: Color(0xFF382820),
+      tertiaryContainer: Color(0xFF36261E),
       onTertiaryContainer: Color(0xFFFDECE0),
       error: AppPalette.darkDanger,
       onError: Color(0xFF380D16),
-      errorContainer: Color(0xFF3B202C),
+      errorContainer: Color(0xFF381E29),
       onErrorContainer: Color(0xFFFEDCE2),
       surface: AppPalette.darkSurfaceSolid,
       onSurface: AppPalette.darkTextPrimary,
       onSurfaceVariant: AppPalette.darkTextMuted,
-      surfaceContainerLowest: Color(0xFF191A27),
-      surfaceContainerLow: AppPalette.darkSurfaceSolid,
-      surfaceContainer: AppPalette.darkSurfaceElevated,
-      surfaceContainerHigh: Color(0xFF2E3147),
-      surfaceContainerHighest: Color(0xFF373B54),
+      surfaceContainerLowest: AppPalette.darkSurfaceElevated,
+      surfaceContainerLow: AppPalette.darkSurfaceElevated,
+      surfaceContainer: Color(0xFF232638),
+      surfaceContainerHigh: Color(0xFF292C40),
+      surfaceContainerHighest: Color(0xFF31354C),
       outline: AppPalette.darkBorderStrong,
       outlineVariant: AppPalette.darkBorderSubtle,
       shadow: Colors.black,
@@ -427,19 +428,16 @@ abstract final class AppTheme {
     );
 
     final fieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(
-        color: AppPalette.darkBorderSubtle,
-        width: 2,
-      ),
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppPalette.darkBorderSubtle),
     );
 
     final softPinkHover = WidgetStateProperty.resolveWith<Color?>((states) {
       if (states.contains(WidgetState.hovered)) {
-        return AppPalette.softPink.withValues(alpha: 0.16);
+        return AppPalette.softPink.withValues(alpha: 0.14);
       }
       if (states.contains(WidgetState.pressed)) {
-        return AppPalette.softPink.withValues(alpha: 0.24);
+        return AppPalette.softPink.withValues(alpha: 0.22);
       }
       return null;
     });
@@ -451,9 +449,9 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppPalette.darkBackgroundDeep,
       canvasColor: AppPalette.darkSurfaceElevated,
       dividerColor: AppPalette.darkBorderSubtle,
-      hoverColor: AppPalette.softPink.withValues(alpha: 0.14),
-      highlightColor: AppPalette.softPink.withValues(alpha: 0.16),
-      splashColor: AppPalette.softPink.withValues(alpha: 0.20),
+      hoverColor: AppPalette.softPink.withValues(alpha: 0.12),
+      highlightColor: AppPalette.softPink.withValues(alpha: 0.14),
+      splashColor: AppPalette.softPink.withValues(alpha: 0.18),
       extensions: const [AppClayColors.dark],
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -464,10 +462,10 @@ abstract final class AppTheme {
         border: fieldBorder,
         enabledBorder: fieldBorder,
         disabledBorder: fieldBorder.copyWith(
-          borderSide: const BorderSide(color: Color(0xFF272A3E), width: 2),
+          borderSide: const BorderSide(color: Color(0xFF222434)),
         ),
         focusedBorder: fieldBorder.copyWith(
-          borderSide: const BorderSide(color: AppPalette.blue, width: 2.5),
+          borderSide: const BorderSide(color: AppPalette.blue, width: 1.5),
         ),
       ),
       tabBarTheme: TabBarThemeData(
@@ -475,8 +473,8 @@ abstract final class AppTheme {
         unselectedLabelColor: AppPalette.darkTextMuted,
         overlayColor: softPinkHover,
         indicator: UnderlineTabIndicator(
-          borderRadius: BorderRadius.circular(3),
-          borderSide: const BorderSide(color: AppPalette.softPink, width: 3),
+          borderRadius: BorderRadius.circular(2),
+          borderSide: const BorderSide(color: AppPalette.softPink, width: 2.5),
         ),
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
@@ -485,14 +483,14 @@ abstract final class AppTheme {
         style: ButtonStyle(
           overlayColor: softPinkHover,
           shape: WidgetStateProperty.all(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           side: WidgetStateProperty.all(
-            const BorderSide(color: AppPalette.darkBorderSubtle, width: 2),
+            const BorderSide(color: AppPalette.darkBorderSubtle),
           ),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return const Color(0xFF2B3859);
+              return const Color(0xFF263352);
             }
             return AppPalette.darkSurfaceElevated;
           }),
@@ -510,15 +508,12 @@ abstract final class AppTheme {
             AppPalette.darkSurfaceElevated,
           ),
           surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
-          elevation: WidgetStateProperty.all(8),
+          elevation: WidgetStateProperty.all(6),
           shadowColor: WidgetStateProperty.all(AppPalette.darkClayShadow),
           shape: WidgetStateProperty.all(
             RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(
-                color: AppPalette.darkBorderSubtle,
-                width: 2,
-              ),
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppPalette.darkBorderSubtle),
             ),
           ),
         ),
@@ -526,22 +521,19 @@ abstract final class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: AppPalette.darkSurfaceElevated,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
+        elevation: 6,
         shadowColor: AppPalette.darkClayShadow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppPalette.darkBorderSubtle, width: 2),
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppPalette.darkBorderSubtle),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppPalette.darkSurfaceSolid,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(
-            color: AppPalette.darkBorderStrong,
-            width: 2.5,
-          ),
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppPalette.darkBorderSubtle),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -549,15 +541,15 @@ abstract final class AppTheme {
         backgroundColor: AppPalette.darkSurfaceElevated,
         contentTextStyle: const TextStyle(color: AppPalette.darkTextPrimary),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppPalette.darkBorderStrong, width: 1.5),
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: AppPalette.darkBorderSubtle),
         ),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: AppPalette.darkSurfaceElevated,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppPalette.darkBorderStrong),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppPalette.darkBorderSubtle),
         ),
         textStyle: const TextStyle(
           color: AppPalette.darkTextPrimary,
@@ -571,7 +563,7 @@ abstract final class AppTheme {
           elevation: 0,
           overlayColor: AppPalette.softPink,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
           ),
         ),
       ),
@@ -580,9 +572,9 @@ abstract final class AppTheme {
           foregroundColor: AppPalette.darkTextPrimary,
           backgroundColor: AppPalette.darkSurfaceElevated,
           overlayColor: AppPalette.softPink,
-          side: const BorderSide(color: AppPalette.darkBorderSubtle, width: 2),
+          side: const BorderSide(color: AppPalette.darkBorderSubtle),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
           ),
         ),
       ),
@@ -614,7 +606,7 @@ abstract final class AppTheme {
           return AppPalette.darkSurfaceElevated;
         }),
         checkColor: WidgetStateProperty.all(const Color(0xFF101B36)),
-        side: const BorderSide(color: AppPalette.darkBorderStrong, width: 2),
+        side: const BorderSide(color: AppPalette.darkBorderStrong, width: 1.5),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppPalette.softPink,
@@ -622,7 +614,7 @@ abstract final class AppTheme {
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.all(AppPalette.darkBorderStrong),
-        radius: const Radius.circular(12),
+        radius: const Radius.circular(8),
       ),
     );
   }

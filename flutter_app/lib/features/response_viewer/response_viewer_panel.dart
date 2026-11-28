@@ -911,18 +911,11 @@ class _StatusBadge extends StatelessWidget {
     final label = statusText.isEmpty ? '$status' : '$status $statusText';
     return Container(
       key: const Key('response-status-badge'),
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.40), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: clay.clayShadow,
-            offset: const Offset(2, 3),
-            blurRadius: 8,
-          ),
-        ],
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Text(
         label,
@@ -1012,18 +1005,11 @@ class _TimingBreakdownBar extends StatelessWidget {
     return Container(
       key: const Key('timing-breakdown-bar'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: clay.panelElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: clay.panelBorder, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: clay.clayShadow,
-            offset: const Offset(2, 4),
-            blurRadius: 10,
-          ),
-        ],
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: clay.panelBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

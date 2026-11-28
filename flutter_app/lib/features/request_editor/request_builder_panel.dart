@@ -442,7 +442,7 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                           duration: const Duration(milliseconds: 180),
                           curve: Curves.easeOut,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(10),
                             boxShadow:
                                 widget.isSending || draft.url.trim().isEmpty
                                 ? null
@@ -450,11 +450,12 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                     BoxShadow(
                                       color: _sendHovered
                                           ? AppPalette.softPink.withValues(
-                                              alpha: 0.45,
+                                              alpha: 0.35,
                                             )
                                           : context.clay.clayShadow,
-                                      offset: const Offset(3, 5),
-                                      blurRadius: _sendHovered ? 14 : 10,
+                                      offset: const Offset(0, 3),
+                                      blurRadius: 10,
+                                      spreadRadius: -1,
                                     ),
                                   ],
                           ),
@@ -476,10 +477,9 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                     : _sendHovered
                                     ? AppPalette.softPink
                                     : context.clay.sendBorder,
-                                width: 2,
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
                             icon: widget.isSending

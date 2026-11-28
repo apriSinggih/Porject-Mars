@@ -539,14 +539,18 @@ class _RequestTileState extends State<_RequestTile> {
     final method = widget.node.method ?? widget.node.request?.method ?? 'GET';
 
     final bgColor = widget.isSelected
-        ? clay.panelElevated
+        ? theme.colorScheme.primaryContainer.withValues(
+            alpha: isDark ? 0.55 : 0.75,
+          )
         : _hovered
-        ? AppPalette.softPink.withValues(alpha: isDark ? 0.14 : 0.22)
+        ? AppPalette.softPink.withValues(alpha: isDark ? 0.12 : 0.18)
         : Colors.transparent;
     final borderColor = widget.isSelected
-        ? (_hovered ? AppPalette.softPink : clay.panelBorder)
+        ? (_hovered
+              ? AppPalette.softPink.withValues(alpha: 0.65)
+              : theme.colorScheme.primary.withValues(alpha: 0.28))
         : (_hovered
-              ? AppPalette.softPink.withValues(alpha: 0.55)
+              ? AppPalette.softPink.withValues(alpha: 0.40)
               : Colors.transparent);
 
     return MouseRegion(
@@ -555,25 +559,14 @@ class _RequestTileState extends State<_RequestTile> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
-        margin: const EdgeInsets.symmetric(vertical: 2),
+        margin: const EdgeInsets.symmetric(vertical: 1.5),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: 2),
-          boxShadow: widget.isSelected || _hovered
-              ? [
-                  BoxShadow(
-                    color: _hovered && !widget.isSelected
-                        ? AppPalette.softPink.withValues(alpha: 0.18)
-                        : clay.clayShadow,
-                    offset: const Offset(2, 4),
-                    blurRadius: 8,
-                  ),
-                ]
-              : null,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: borderColor),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           hoverColor: Colors.transparent,
           onTap: widget.onTap,
           child: Padding(
@@ -672,14 +665,13 @@ class _HistoryTileState extends State<_HistoryTile> {
                   : _hovered
                   ? AppPalette.softPink.withValues(alpha: isDark ? 0.14 : 0.22)
                   : theme.colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: _hovered
-                    ? AppPalette.softPink.withValues(alpha: 0.65)
+                    ? AppPalette.softPink.withValues(alpha: 0.55)
                     : widget.isSelected
-                    ? theme.colorScheme.primary.withValues(alpha: 0.45)
+                    ? theme.colorScheme.primary.withValues(alpha: 0.35)
                     : theme.colorScheme.outlineVariant,
-                width: 1.5,
               ),
             ),
           child: Column(
