@@ -54,6 +54,11 @@ func TestHealthAndWorkspaceEndpoints(t *testing.T) {
 		collection.RequestTree[0].Children[0].RequestID != "saved-get" {
 		t.Errorf("request tree = %+v", collection.RequestTree)
 	}
+	savedNode := collection.RequestTree[0].Children[0]
+	if savedNode.Request == nil || savedNode.Request.URL != "{{BASE_URL}}/items" ||
+		len(savedNode.Request.QueryParams) != 1 || savedNode.Request.QueryParams[0].Key != "q" {
+		t.Errorf("request node spec = %+v", savedNode.Request)
+	}
 	if strings.Contains(workspaceResponse.Body.String(), "not-for-sidebar") {
 		t.Error("workspace response exposed environment variable values")
 	}

@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'core/engine_client.dart';
 import 'core/engine_process.dart';
+import 'features/workspace/workbench_screen.dart';
 
 void main() {
   runApp(const MarsApp());
@@ -20,7 +22,7 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
   final EngineProcess _engine = EngineProcess();
   String _status = 'Starting Go engine...';
   Object? _startupError;
-  EngineConnection? _connection;
+  EngineClient? _client;
 
   @override
   void initState() {
@@ -30,6 +32,11 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
   }
 
   Future<void> _startEngine() async {
+    setState(() {
+      _status = 'Starting Go engine...';
+      _startupError = null;
+    });
+
     try {
       final config = _engineConfig();
       final connection = await _engine.start(
@@ -42,8 +49,13 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
         await _engine.stop();
         return;
       }
+      final client = EngineClient(
+        port: connection.port,
+        sessionToken: connection.token,
+      );
       setState(() {
-        _connection = connection;
+        _client?.close(force: true);
+        _client = client;
         _status = 'Go engine is ready';
       });
     } catch (error) {
@@ -57,6 +69,8 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
   }
 
   Future<void> _stopEngine() async {
+    _client?.close(force: true);
+    _client = null;
     await _engine.dispose();
   }
 
@@ -76,35 +90,83 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E)),
+    );
+
     return MaterialApp(
       title: 'Mars API',
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.blueGrey)),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('Mars API')),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_status, style: Theme.of(context).textTheme.titleLarge),
-                  if (_connection case final connection?)
-                    SelectableText('Listening on 127.0.0.1:${connection.port}'),
-                  if (_startupError case final error?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: SelectableText(
-                        error.toString(),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
+      debugShowCheckedModeBanner: false,
+      theme: theme,
+      home: _client != null
+          ? WorkbenchScreen(client: _client!)
+          : _EngineStartupScreen(
+              status: _status,
+              error: _startupError,
+              onRetry: _startEngine,
+            ),
+    );
+  }
+}
+
+class _EngineStartupScreen extends StatelessWidget {
+  const _EngineStartupScreen({
+    required this.status,
+    required this.error,
+    required this.onRetry,
+  });
+
+  final String status;
+  final Object? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mars API')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (error == null) ...[
+                      const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
                       ),
+                      const SizedBox(width: 12),
+                    ] else ...[
+                      Icon(Icons.error_outline, color: theme.colorScheme.error),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Text(status, style: theme.textTheme.titleLarge),
                     ),
+                  ],
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    error.toString(),
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Retry Startup'),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),

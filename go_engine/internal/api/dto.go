@@ -79,6 +79,39 @@ func (r RequestDTO) ToCollectionRequestSpec() collection.RequestSpec {
 	return spec
 }
 
+// RequestDTOFromSpec converts a collection RequestSpec into a transport RequestDTO.
+func RequestDTOFromSpec(spec collection.RequestSpec) RequestDTO {
+	dto := RequestDTO{
+		ID:     spec.ID,
+		Name:   spec.Name,
+		Method: spec.Method,
+		URL:    spec.URL,
+		Body: RequestBodyDTO{
+			Type: spec.Body.Type,
+			Mode: spec.Body.Mode,
+			Raw:  spec.Body.Raw,
+		},
+		Options: ExecutionOptionsDTO{
+			Timeout:            spec.Options.Timeout,
+			FollowRedirects:    spec.Options.FollowRedirects,
+			InsecureSkipVerify: spec.Options.InsecureSkipVerify,
+		},
+	}
+	if len(spec.QueryParams) > 0 {
+		dto.QueryParams = make([]KeyValueDTO, len(spec.QueryParams))
+		for i, param := range spec.QueryParams {
+			dto.QueryParams[i] = KeyValueDTO{Key: param.Key, Value: param.Value}
+		}
+	}
+	if len(spec.Headers) > 0 {
+		dto.Headers = make([]KeyValueDTO, len(spec.Headers))
+		for i, header := range spec.Headers {
+			dto.Headers[i] = KeyValueDTO{Key: header.Key, Value: header.Value}
+		}
+	}
+	return dto
+}
+
 type KeyValueDTO struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
@@ -154,6 +187,7 @@ type WorkspaceNodeDTO struct {
 	Path      string             `json:"path"`
 	RequestID string             `json:"request_id,omitempty"`
 	Method    string             `json:"method,omitempty"`
+	Request   *RequestDTO        `json:"request,omitempty"`
 	Children  []WorkspaceNodeDTO `json:"children,omitempty"`
 }
 

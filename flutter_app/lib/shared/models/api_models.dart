@@ -680,6 +680,7 @@ class WorkspaceNodeDto {
     required this.path,
     this.requestId,
     this.method,
+    this.request,
     this.children = const [],
   });
 
@@ -688,6 +689,7 @@ class WorkspaceNodeDto {
   final String path;
   final String? requestId;
   final String? method;
+  final RequestDto? request;
   final List<WorkspaceNodeDto> children;
 
   bool get isFolder => type == 'folder';
@@ -699,6 +701,9 @@ class WorkspaceNodeDto {
     path: json['path'] as String? ?? '',
     requestId: json['request_id'] as String?,
     method: json['method'] as String?,
+    request: json['request'] == null
+        ? null
+        : RequestDto.fromJson(_asJsonMap(json['request'])),
     children: _decodeList(json['children'], WorkspaceNodeDto.fromJson),
   );
 
@@ -708,6 +713,7 @@ class WorkspaceNodeDto {
     'path': path,
     if (requestId != null) 'request_id': requestId,
     if (method != null) 'method': method,
+    if (request != null) 'request': request!.toJson(),
     if (children.isNotEmpty)
       'children': children.map((item) => item.toJson()).toList(),
   };
@@ -720,6 +726,7 @@ class WorkspaceNodeDto {
       other.path == path &&
       other.requestId == requestId &&
       other.method == method &&
+      other.request == request &&
       _listEquals(other.children, children);
 
   @override
@@ -729,6 +736,7 @@ class WorkspaceNodeDto {
     path,
     requestId,
     method,
+    request,
     Object.hashAll(children),
   );
 }

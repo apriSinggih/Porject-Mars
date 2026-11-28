@@ -322,6 +322,7 @@ func requestTree(requests []collection.WorkspaceRequest) []WorkspaceNodeDTO {
 		if name == "" {
 			name = strings.TrimSuffix(parts[len(parts)-1], path.Ext(parts[len(parts)-1]))
 		}
+		reqDTO := RequestDTOFromSpec(request.RequestSpec)
 		nodes["request:"+request.RelativePath] = &workspaceTreeNode{
 			node: WorkspaceNodeDTO{
 				Type:      "request",
@@ -329,6 +330,7 @@ func requestTree(requests []collection.WorkspaceRequest) []WorkspaceNodeDTO {
 				Path:      request.RelativePath,
 				RequestID: request.ID,
 				Method:    request.Method,
+				Request:   &reqDTO,
 			},
 		}
 	}
