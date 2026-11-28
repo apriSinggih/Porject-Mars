@@ -11,9 +11,16 @@ import '../response_viewer/response_viewer_panel.dart';
 import 'workspace_panel.dart';
 
 class WorkbenchScreen extends StatefulWidget {
-  const WorkbenchScreen({super.key, required this.client});
+  const WorkbenchScreen({
+    super.key,
+    required this.client,
+    this.isEngineRecovering = false,
+    this.onRestartEngine,
+  });
 
   final EngineClient client;
+  final bool isEngineRecovering;
+  final VoidCallback? onRestartEngine;
 
   @override
   State<WorkbenchScreen> createState() => _WorkbenchScreenState();
@@ -436,6 +443,11 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                         response: _response,
                         isLoading: _isSending,
                         error: _executeError,
+                        isEngineRecovering: widget.isEngineRecovering,
+                        onRetry: _draft.url.trim().isEmpty
+                            ? null
+                            : _sendRequest,
+                        onRestartEngine: widget.onRestartEngine,
                       ),
                     ),
                   ],

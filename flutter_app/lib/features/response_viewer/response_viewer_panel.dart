@@ -12,6 +12,9 @@ class ResponseViewerPanel extends StatefulWidget {
     required this.response,
     required this.isLoading,
     required this.error,
+    this.isEngineRecovering = false,
+    this.onRetry,
+    this.onRestartEngine,
     this.prettyPrintLimitBytes = 256 * 1024,
     this.previewLimitBytes = 512 * 1024,
   });
@@ -19,6 +22,9 @@ class ResponseViewerPanel extends StatefulWidget {
   final ResponseDto? response;
   final bool isLoading;
   final EngineClientException? error;
+  final bool isEngineRecovering;
+  final VoidCallback? onRetry;
+  final VoidCallback? onRestartEngine;
   final int prettyPrintLimitBytes;
   final int previewLimitBytes;
 
@@ -162,47 +168,159 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
       );
     }
 
-    if (widget.error != null) {
-      final err = widget.error!;
-      return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Card(
-            key: const Key('response-error-card'),
-            color: theme.colorScheme.errorContainer,
-            margin: const EdgeInsets.all(20),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        color: theme.colorScheme.onErrorContainer,
+    if (widget.isEngineRecovering) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const LinearProgressIndicator(
+            key: Key('engine-recovering-indicator'),
+          ),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.sync,
+                      size: 32,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Local Go engine is recovering...',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _errorTitle(err),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onErrorContainer,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Please wait a moment before sending requests.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (widget.error != null) {
+      final feedback = _describeError(widget.error!);
+      return Center(
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Card(
+              key: const Key('response-error-card'),
+              color: theme.colorScheme.errorContainer.withValues(alpha: 0.72),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(
+                  color: theme.colorScheme.error.withValues(alpha: 0.35),
+                ),
+              ),
+              margin: const EdgeInsets.all(20),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          key: const Key('error-category-badge'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.error.withValues(
+                              alpha: 0.14,
+                            ),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            feedback.category,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            feedback.title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      feedback.actionHint,
+                      key: const Key('error-action-hint'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: SelectableText(
+                        widget.error!.message,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'monospace',
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (widget.onRetry != null ||
+                        (feedback.suggestRestartEngine &&
+                            widget.onRestartEngine != null)) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (widget.onRetry != null)
+                            FilledButton.tonalIcon(
+                              key: const Key('error-retry-button'),
+                              onPressed: widget.onRetry,
+                              icon: const Icon(Icons.refresh, size: 16),
+                              label: const Text('Retry Request'),
+                            ),
+                          if (feedback.suggestRestartEngine &&
+                              widget.onRestartEngine != null)
+                            OutlinedButton.icon(
+                              key: const Key('error-restart-engine-button'),
+                              onPressed: widget.onRestartEngine,
+                              icon: const Icon(Icons.restart_alt, size: 16),
+                              label: const Text('Restart Engine'),
+                            ),
+                        ],
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    err.message,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onErrorContainer,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -554,21 +672,114 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
     }
   }
 
-  String _errorTitle(EngineClientException error) {
-    final codeSuffix = error.errorCode != null && error.errorCode!.isNotEmpty
-        ? ' (${error.errorCode})'
-        : '';
-    return switch (error.type) {
-      EngineErrorType.network => 'Connection Error',
-      EngineErrorType.timeout => 'Request Timed Out',
-      EngineErrorType.unauthorized => 'Authentication Failed$codeSuffix',
-      EngineErrorType.clientError =>
-        'Request Error ${error.statusCode ?? ''}$codeSuffix',
-      EngineErrorType.serverError =>
-        'Engine Error ${error.statusCode ?? ''}$codeSuffix',
-      EngineErrorType.invalidResponse => 'Invalid Engine Response',
+  _ErrorFeedback _describeError(EngineClientException error) {
+    return switch (error.errorCode) {
+      'connection_refused' => const _ErrorFeedback(
+        category: 'NETWORK ERROR',
+        title: 'Connection Refused',
+        actionHint:
+            'Target server refused the connection. Verify that the service is running and listening on the expected port.',
+      ),
+      'request_timeout' => const _ErrorFeedback(
+        category: 'TIMEOUT',
+        title: 'Request Timed Out',
+        actionHint:
+            'The target server did not respond in time. Try increasing the timeout in the Options tab or check server health.',
+      ),
+      'invalid_url' => const _ErrorFeedback(
+        category: 'INVALID REQUEST',
+        title: 'Invalid Request URL',
+        actionHint:
+            'Ensure the URL includes http:// or https:// and that any {{VAR}} placeholders are defined in the active environment.',
+      ),
+      'invalid_timeout' => const _ErrorFeedback(
+        category: 'INVALID REQUEST',
+        title: 'Invalid Timeout Format',
+        actionHint:
+            'Use a valid Go duration in Options (for example: 500ms, 5s, or 1m).',
+      ),
+      'dns_lookup_failed' => const _ErrorFeedback(
+        category: 'NETWORK ERROR',
+        title: 'DNS Lookup Failed',
+        actionHint:
+            'Could not resolve the hostname. Check the URL spelling and your network connection.',
+      ),
+      'tls_error' => const _ErrorFeedback(
+        category: 'TLS ERROR',
+        title: 'TLS / Certificate Error',
+        actionHint:
+            'TLS handshake failed. For local self-signed certificates, enable "Skip TLS Verification" in the Options tab.',
+      ),
+      'environment_not_found' => const _ErrorFeedback(
+        category: 'INVALID REQUEST',
+        title: 'Environment Not Found',
+        actionHint:
+            'Select a valid environment from the left panel or reload the workspace.',
+      ),
+      'workspace_unavailable' => const _ErrorFeedback(
+        category: 'ENGINE ERROR',
+        title: 'Workspace Unavailable',
+        actionHint:
+            'Reload the workspace or verify that collection.yaml is readable.',
+        suggestRestartEngine: true,
+      ),
+      _ => switch (error.type) {
+        EngineErrorType.network => const _ErrorFeedback(
+          category: 'ENGINE RECOVERING',
+          title: 'Local Go Engine Unreachable',
+          actionHint:
+              'Could not reach the local Go sidecar. Wait if it is recovering, retry the request, or restart the engine.',
+          suggestRestartEngine: true,
+        ),
+        EngineErrorType.timeout => const _ErrorFeedback(
+          category: 'TIMEOUT',
+          title: 'Request Timed Out',
+          actionHint:
+              'No response was received before the timeout deadline. Increase the timeout or retry.',
+        ),
+        EngineErrorType.unauthorized => const _ErrorFeedback(
+          category: 'AUTH ERROR',
+          title: 'Engine Session Expired',
+          actionHint:
+              'The local session token was rejected. Restart the Go engine to establish a fresh session.',
+          suggestRestartEngine: true,
+        ),
+        EngineErrorType.clientError => _ErrorFeedback(
+          category: 'INVALID REQUEST',
+          title: 'Request Rejected (${error.statusCode ?? 400})',
+          actionHint:
+              'Review your request URL, headers, body, and selected environment before retrying.',
+        ),
+        EngineErrorType.serverError => _ErrorFeedback(
+          category: 'EXECUTION ERROR',
+          title: 'Request Execution Failed',
+          actionHint:
+              'The request could not be completed due to a network or engine error. Check the details below and retry.',
+        ),
+        EngineErrorType.invalidResponse => const _ErrorFeedback(
+          category: 'ENGINE ERROR',
+          title: 'Unexpected Engine Response',
+          actionHint:
+              'The local engine returned an unreadable payload. Try retrying or restarting the engine.',
+          suggestRestartEngine: true,
+        ),
+      },
     };
   }
+}
+
+class _ErrorFeedback {
+  const _ErrorFeedback({
+    required this.category,
+    required this.title,
+    required this.actionHint,
+    this.suggestRestartEngine = false,
+  });
+
+  final String category;
+  final String title;
+  final String actionHint;
+  final bool suggestRestartEngine;
 }
 
 class _LargeResponseBanner extends StatelessWidget {

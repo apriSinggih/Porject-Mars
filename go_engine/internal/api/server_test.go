@@ -299,6 +299,76 @@ func TestSaveRequestAndEnvironmentEndpoints(t *testing.T) {
 	}
 }
 
+func TestExecuteClassifiesNetworkAndTargetHTTPErrorsSeparately(t *testing.T) {
+	// Target server returning HTTP 404 and 500 must come back as normal HTTP responses (success=true).
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/missing" {
+			http.Error(w, `{"detail":"not found"}`, http.StatusNotFound)
+			return
+		}
+		http.Error(w, `{"detail":"server boom"}`, http.StatusInternalServerError)
+	}))
+	defer upstream.Close()
+
+	server := NewServer(0, createWorkspace(t, upstream.URL), testSessionToken)
+
+	for _, tc := range []struct {
+		path       string
+		wantStatus int
+	}{
+		{path: "/missing", wantStatus: http.StatusNotFound},
+		{path: "/boom", wantStatus: http.StatusInternalServerError},
+	} {
+		resp := serve(t, server, http.MethodPost, "/api/execute", ExecuteRequest{
+			Request: &RequestDTO{Method: http.MethodGet, URL: upstream.URL + tc.path},
+		})
+		if resp.Code != http.StatusOK {
+			t.Fatalf("POST /api/execute (%s) HTTP status = %d, want 200", tc.path, resp.Code)
+		}
+		var wrapper ResponseWrapper
+		if err := json.Unmarshal(resp.Body.Bytes(), &wrapper); err != nil {
+			t.Fatalf("decode response: %v", err)
+		}
+		if !wrapper.Success || wrapper.Data == nil || wrapper.Data.Status != tc.wantStatus {
+			t.Errorf("target %s response = %+v, want success=true status=%d", tc.path, wrapper, tc.wantStatus)
+		}
+	}
+
+	// Invalid URL must be classified as 400 invalid_url.
+	invalidURL := serve(t, server, http.MethodPost, "/api/execute", ExecuteRequest{
+		Request: &RequestDTO{Method: http.MethodGet, URL: "not-a-valid-url"},
+	})
+	if invalidURL.Code != http.StatusBadRequest {
+		t.Fatalf("invalid URL status = %d, want 400", invalidURL.Code)
+	}
+	var invalidWrapper ResponseWrapper
+	if err := json.Unmarshal(invalidURL.Body.Bytes(), &invalidWrapper); err != nil {
+		t.Fatalf("decode invalid URL error: %v", err)
+	}
+	if invalidWrapper.Success || invalidWrapper.Error == nil || invalidWrapper.Error.Code != "invalid_url" {
+		t.Errorf("invalid URL error = %+v, want code=invalid_url", invalidWrapper)
+	}
+
+	// Invalid timeout must be classified as 400 invalid_timeout.
+	invalidTimeout := serve(t, server, http.MethodPost, "/api/execute", ExecuteRequest{
+		Request: &RequestDTO{
+			Method:  http.MethodGet,
+			URL:     upstream.URL,
+			Options: ExecutionOptionsDTO{Timeout: "abc"},
+		},
+	})
+	if invalidTimeout.Code != http.StatusBadRequest {
+		t.Fatalf("invalid timeout status = %d, want 400", invalidTimeout.Code)
+	}
+	var timeoutWrapper ResponseWrapper
+	if err := json.Unmarshal(invalidTimeout.Body.Bytes(), &timeoutWrapper); err != nil {
+		t.Fatalf("decode invalid timeout error: %v", err)
+	}
+	if timeoutWrapper.Success || timeoutWrapper.Error == nil || timeoutWrapper.Error.Code != "invalid_timeout" {
+		t.Errorf("invalid timeout error = %+v, want code=invalid_timeout", timeoutWrapper)
+	}
+}
+
 type listenerWithAddr struct {
 	addr net.Addr
 }

@@ -23,6 +23,7 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
   String _status = 'Starting Go engine...';
   Object? _startupError;
   EngineClient? _client;
+  bool _isRecovering = false;
 
   @override
   void initState() {
@@ -56,16 +57,26 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
       setState(() {
         _client?.close(force: true);
         _client = client;
+        _isRecovering = false;
         _status = 'Go engine is ready';
       });
     } catch (error) {
       if (mounted) {
         setState(() {
+          _isRecovering = false;
           _startupError = error;
           _status = 'Go engine failed to start';
         });
       }
     }
+  }
+
+  Future<void> _restartEngine() async {
+    if (_isRecovering) return;
+    setState(() => _isRecovering = true);
+    await _stopEngine();
+    if (!mounted) return;
+    await _startEngine();
   }
 
   Future<void> _stopEngine() async {
@@ -100,7 +111,11 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: theme,
       home: _client != null
-          ? WorkbenchScreen(client: _client!)
+          ? WorkbenchScreen(
+              client: _client!,
+              isEngineRecovering: _isRecovering,
+              onRestartEngine: () => unawaited(_restartEngine()),
+            )
           : _EngineStartupScreen(
               status: _status,
               error: _startupError,

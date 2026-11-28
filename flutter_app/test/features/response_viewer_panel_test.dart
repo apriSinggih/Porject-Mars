@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mars_flutter_app/core/engine_client.dart';
 import 'package:mars_flutter_app/features/response_viewer/response_viewer_panel.dart';
 import 'package:mars_flutter_app/shared/models/api_models.dart';
 
@@ -142,6 +143,81 @@ void main() {
       );
       expect(formattedText.data, contains('\n  "data":'));
       expect(find.byKey(const Key('large-response-warning')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'renders target server 404/500 as normal HTTP responses rather than app errors',
+    (tester) async {
+      const response = ResponseDto(
+        status: 404,
+        statusText: 'Not Found',
+        headers: {
+          'Content-Type': ['application/json'],
+        },
+        body: '{"error":"user not found"}',
+        bodySizeBytes: 26,
+        timingMetrics: TimingMetricsDto(
+          totalMs: 6.2,
+          dnsLookupMs: 0,
+          tcpConnectionMs: 0,
+          tlsHandshakeMs: 0,
+          ttfbMs: 5.0,
+          serverProcessingMs: 5.0,
+          contentTransferMs: 1.2,
+        ),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ResponseViewerPanel(
+              response: response,
+              isLoading: false,
+              error: null,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('response-error-card')), findsNothing);
+      expect(find.text('404 Not Found'), findsOneWidget);
+      expect(find.byKey(const Key('response-body-text')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'shows concise actionable feedback and retry/restart actions for network and engine errors',
+    (tester) async {
+      var retried = false;
+      var restarted = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ResponseViewerPanel(
+              response: null,
+              isLoading: false,
+              error: const EngineClientException(
+                type: EngineErrorType.network,
+                message: 'Cannot connect to local Go engine at 127.0.0.1:8080.',
+              ),
+              onRetry: () => retried = true,
+              onRestartEngine: () => restarted = true,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('response-error-card')), findsOneWidget);
+      expect(find.text('ENGINE RECOVERING'), findsOneWidget);
+      expect(find.text('Local Go Engine Unreachable'), findsOneWidget);
+      expect(find.byKey(const Key('error-action-hint')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('error-retry-button')));
+      await tester.tap(find.byKey(const Key('error-restart-engine-button')));
+      expect(retried, isTrue);
+      expect(restarted, isTrue);
     },
   );
 }

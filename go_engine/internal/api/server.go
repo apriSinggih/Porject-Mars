@@ -4,17 +4,21 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"mars/go_engine/internal/collection"
@@ -351,7 +355,8 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.runner.Execute(prepared, variables)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "execution_failed", err.Error())
+		status, code, message := classifyExecutionError(err)
+		writeError(w, status, code, message)
 		return
 	}
 
@@ -524,6 +529,45 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 		Success: false,
 		Error:   &ErrorDTO{Code: code, Message: message},
 	})
+}
+
+func classifyExecutionError(err error) (int, string, string) {
+	msg := err.Error()
+	lower := strings.ToLower(msg)
+
+	if errors.Is(err, context.DeadlineExceeded) {
+		return http.StatusGatewayTimeout, "request_timeout", msg
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return http.StatusGatewayTimeout, "request_timeout", msg
+	}
+	if errors.Is(err, syscall.ECONNREFUSED) || strings.Contains(lower, "connection refused") {
+		return http.StatusBadGateway, "connection_refused", msg
+	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return http.StatusBadGateway, "dns_lookup_failed", msg
+	}
+	var unknownAuthErr x509.UnknownAuthorityError
+	var certInvalidErr x509.CertificateInvalidError
+	var hostErr x509.HostnameError
+	if errors.As(err, &unknownAuthErr) || errors.As(err, &certInvalidErr) || errors.As(err, &hostErr) ||
+		strings.Contains(lower, "x509:") || strings.Contains(lower, "tls:") {
+		return http.StatusBadGateway, "tls_error", msg
+	}
+	if strings.Contains(lower, "parse request timeout") || strings.Contains(lower, "request timeout must not be negative") {
+		return http.StatusBadRequest, "invalid_timeout", msg
+	}
+	var urlErr *url.Error
+	if strings.Contains(lower, "parse request url") ||
+		strings.Contains(lower, "unsupported protocol scheme") ||
+		strings.Contains(lower, "missing protocol scheme") ||
+		(errors.As(err, &urlErr) && strings.Contains(strings.ToLower(urlErr.Err.Error()), "no host in request url")) {
+		return http.StatusBadRequest, "invalid_url", msg
+	}
+
+	return http.StatusBadGateway, "execution_failed", msg
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
