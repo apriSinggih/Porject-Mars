@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/engine_client.dart';
+import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
 
@@ -333,6 +334,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
     }
 
     final response = widget.response;
+    final l10n = context.l10n;
     if (response == null) {
       return Center(
         child: SingleChildScrollView(
@@ -347,7 +349,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
               ),
               const SizedBox(height: 8),
               Text(
-                'Send a request to view status, response headers, body, and network timing.',
+                l10n.emptyResponsePrompt,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -396,12 +398,12 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                         ),
                         _MetricSummaryChip(
                           icon: Icons.timer_outlined,
-                          label: 'Total',
+                          label: l10n.totalLabel,
                           value: _formatMs(response.timingMetrics.totalMs),
                         ),
                         _MetricSummaryChip(
                           icon: Icons.data_usage_outlined,
-                          label: 'Size',
+                          label: l10n.sizeLabel,
                           value: _formatBytes(bodySize),
                         ),
                       ],
@@ -411,7 +413,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                     key: const Key('copy-response-summary-button'),
                     onPressed: () => _copyToClipboard(
                       _buildSummaryText(response),
-                      'Status & timing copied to clipboard',
+                      l10n.summaryCopiedMessage,
                     ),
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -421,7 +423,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                       ),
                     ),
                     icon: const Icon(Icons.copy_all_outlined, size: 15),
-                    label: const Text('Copy Summary'),
+                    label: Text(l10n.copySummaryButton),
                   ),
                 ],
               ),
@@ -438,8 +440,8 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                 tabAlignment: TabAlignment.start,
                 isScrollable: true,
                 tabs: [
-                  const Tab(text: 'Response Body'),
-                  Tab(text: 'Response Headers ($headerCount)'),
+                  Tab(text: l10n.responseBodyTab),
+                  Tab(text: '${l10n.responseHeadersTab} ($headerCount)'),
                 ],
               ),
             ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/method_badge.dart';
@@ -155,6 +156,7 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final draft = widget.draft;
     final urlVariables = draft.urlVariables;
 
@@ -166,10 +168,10 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
           children: [
             _KeyValueEditorTab(
               rows: draft.params,
-              emptyMessage: 'No query parameters configured.',
-              addLabel: 'Add Param',
-              keyHint: 'Param key',
-              valueHint: 'Param value (supports {{VAR}})',
+              emptyMessage: l10n.noQueryParams,
+              addLabel: l10n.addParamButton,
+              keyHint: l10n.paramKeyHint,
+              valueHint: l10n.paramValueHint,
               rowKeyPrefix: 'param',
               onAdd: () => _addKeyValueRow(
                 (d) => d.params,
@@ -189,10 +191,10 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
             ),
             _KeyValueEditorTab(
               rows: draft.headers,
-              emptyMessage: 'No custom headers configured.',
-              addLabel: 'Add Header',
-              keyHint: 'Header name',
-              valueHint: 'Header value (supports {{VAR}})',
+              emptyMessage: l10n.noCustomHeaders,
+              addLabel: l10n.addHeaderButton,
+              keyHint: l10n.headerNameHint,
+              valueHint: l10n.headerValueHint,
               rowKeyPrefix: 'header',
               onAdd: () => _addKeyValueRow(
                 (d) => d.headers,
@@ -236,7 +238,7 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                   draft.name != null &&
                                           draft.name!.trim().isNotEmpty
                                       ? draft.name!
-                                      : 'Untitled Request',
+                                      : l10n.untitledRequest,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
@@ -294,7 +296,7 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
-                                        'Unsaved',
+                                        l10n.unsavedBadge,
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
@@ -333,7 +335,11 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                   ),
                                 )
                               : const Icon(Icons.save_outlined, size: 16),
-                          label: Text(widget.isSaving ? 'Saving...' : 'Save'),
+                          label: Text(
+                            widget.isSaving
+                                ? l10n.savingButton
+                                : l10n.saveButton,
+                          ),
                         ),
                       ],
                     ),
@@ -403,15 +409,13 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                             fontSize: 13.5,
                           ),
                           decoration: InputDecoration(
-                            hintText:
-                                'https://api.example.com/v1/users or {{BASE_URL}}/users',
+                            hintText: l10n.urlHint,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 12,
                             ),
                             suffixIcon: Tooltip(
-                              message:
-                                  'Supports environment placeholders like {{BASE_URL}}',
+                              message: l10n.varPlaceholderTooltip,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -493,7 +497,9 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                   )
                                 : const Icon(Icons.send, size: 16),
                             label: Text(
-                              widget.isSending ? 'Sending...' : 'Send',
+                              widget.isSending
+                                  ? l10n.sendingButton
+                                  : l10n.sendButton,
                             ),
                           ),
                         ),
@@ -521,20 +527,20 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                 tabs: [
                   Tab(
                     text: draft.activeParamCount > 0
-                        ? 'Params (${draft.activeParamCount})'
-                        : 'Params',
+                        ? '${l10n.paramsTab} (${draft.activeParamCount})'
+                        : l10n.paramsTab,
                   ),
                   Tab(
                     text: draft.activeHeaderCount > 0
-                        ? 'Headers (${draft.activeHeaderCount})'
-                        : 'Headers',
+                        ? '${l10n.headersTab} (${draft.activeHeaderCount})'
+                        : l10n.headersTab,
                   ),
                   Tab(
                     text: draft.bodyMode == RequestBodyMode.none
-                        ? 'Body'
-                        : 'Body (${draft.bodyMode.name})',
+                        ? l10n.bodyTab
+                        : '${l10n.bodyTab} (${draft.bodyMode.name})',
                   ),
-                  const Tab(text: 'Options'),
+                  Tab(text: l10n.optionsTab),
                 ],
               ),
             ),

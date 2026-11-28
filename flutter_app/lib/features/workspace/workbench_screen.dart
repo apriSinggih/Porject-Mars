@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/engine_client.dart';
+import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/surface_panel.dart';
@@ -20,12 +21,14 @@ class WorkbenchScreen extends StatefulWidget {
     this.isEngineRecovering = false,
     this.onRestartEngine,
     this.onToggleTheme,
+    this.initialLanguage = AppLanguage.en,
   });
 
   final EngineClient client;
   final bool isEngineRecovering;
   final VoidCallback? onRestartEngine;
   final VoidCallback? onToggleTheme;
+  final AppLanguage initialLanguage;
 
   @override
   State<WorkbenchScreen> createState() => _WorkbenchScreenState();
@@ -61,6 +64,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
 
   double _sidebarWidth = 280;
   double _editorRatio = 0.52;
+  late AppLanguage _language;
 
   bool get _isCurrentDraftDirty =>
       _selectedRequestPath == null ? _draft.url.trim().isNotEmpty : _draft != _baselineDraft;
@@ -68,7 +72,15 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
   @override
   void initState() {
     super.initState();
+    _language = widget.initialLanguage;
     unawaited(_loadWorkspace());
+  }
+
+  void _toggleLanguage() {
+    setState(() {
+      _language =
+          _language == AppLanguage.id ? AppLanguage.en : AppLanguage.id;
+    });
   }
 
   Future<void> _loadWorkspace({bool reload = false}) async {
@@ -459,8 +471,12 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Padding(
+    return AppLanguageScope(
+      language: _language,
+      strings: AppStrings.of(_language),
+      onToggleLanguage: _toggleLanguage,
+      child: Scaffold(
+        body: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -614,6 +630,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
             ],
           ),
         ),
-      );
+      ),
+    );
   }
 }

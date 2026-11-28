@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
 
@@ -27,6 +28,8 @@ class EnvironmentSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final clay = context.clay;
+    final l10n = context.l10n;
+    final toggleLang = context.onToggleLanguage;
     final isDark = theme.brightness == Brightness.dark;
     final names = environments.map((env) => env.name).toList();
     final effectiveSelection =
@@ -54,7 +57,7 @@ class EnvironmentSelector extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'ENVIRONMENT',
+                  l10n.environmentHeader,
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
@@ -62,12 +65,41 @@ class EnvironmentSelector extends StatelessWidget {
                   ),
                 ),
               ),
+              if (toggleLang != null)
+                Tooltip(
+                  message: l10n.switchLanguageTooltip,
+                  child: InkWell(
+                    key: const Key('toggle-language-button'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: toggleLang,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      margin: const EdgeInsets.only(right: 2),
+                      decoration: BoxDecoration(
+                        color: clay.panelElevated,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: clay.panelBorder),
+                      ),
+                      child: Text(
+                        l10n.languageCode,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (onToggleTheme != null)
                 IconButton(
                   key: const Key('toggle-theme-button'),
                   tooltip: isDark
-                      ? 'Switch to Light Mode'
-                      : 'Switch to Dark Mode',
+                      ? l10n.switchToLightTooltip
+                      : l10n.switchToDarkTooltip,
                   onPressed: onToggleTheme,
                   visualDensity: VisualDensity.compact,
                   iconSize: 17,
@@ -80,8 +112,8 @@ class EnvironmentSelector extends StatelessWidget {
               IconButton(
                 key: const Key('edit-environment-button'),
                 tooltip: effectiveSelection == null
-                    ? 'Create environment'
-                    : 'Edit environment variables',
+                    ? l10n.createEnvironmentTooltip
+                    : l10n.editEnvironmentTooltip,
                 onPressed: isLoading ? null : onEditEnvironment,
                 visualDensity: VisualDensity.compact,
                 iconSize: 17,
@@ -93,7 +125,7 @@ class EnvironmentSelector extends StatelessWidget {
               ),
               IconButton(
                 key: const Key('reload-workspace-button'),
-                tooltip: 'Reload workspace',
+                tooltip: l10n.reloadWorkspaceTooltip,
                 onPressed: isLoading ? null : onReload,
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
@@ -138,9 +170,9 @@ class EnvironmentSelector extends StatelessWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'No Environment',
+                        l10n.noEnvironment,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

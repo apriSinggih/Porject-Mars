@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/method_badge.dart';
@@ -80,6 +81,7 @@ class _WorkspacePanelState extends State<WorkspacePanel>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -105,12 +107,15 @@ class _WorkspacePanelState extends State<WorkspacePanel>
                 fontWeight: FontWeight.w700,
               ),
               tabs: [
-                const Tab(key: Key('sidebar-collections-tab'), text: 'Collections'),
+                Tab(
+                  key: const Key('sidebar-collections-tab'),
+                  text: l10n.collectionsTab,
+                ),
                 Tab(
                   key: const Key('sidebar-history-tab'),
                   text: widget.history.isEmpty
-                      ? 'History'
-                      : 'History (${widget.history.length})',
+                      ? l10n.historyTab
+                      : '${l10n.historyTab} (${widget.history.length})',
                 ),
               ],
             ),
@@ -127,7 +132,7 @@ class _WorkspacePanelState extends State<WorkspacePanel>
                       child: Row(
                         children: [
                           Text(
-                            'WORKSPACE',
+                            l10n.workspaceHeader,
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
@@ -146,7 +151,7 @@ class _WorkspacePanelState extends State<WorkspacePanel>
                               ),
                             ),
                             icon: const Icon(Icons.add, size: 16),
-                            label: const Text('New'),
+                            label: Text(l10n.newButton),
                           ),
                         ],
                       ),
@@ -164,12 +169,13 @@ class _WorkspacePanelState extends State<WorkspacePanel>
 
   Widget _buildHistoryTab(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     if (widget.history.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Text(
-            'No execution history yet. Send a request to record method, final URL, status, and timing.',
+            l10n.noHistoryYet,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -187,7 +193,7 @@ class _WorkspacePanelState extends State<WorkspacePanel>
           child: Row(
             children: [
               Text(
-                'RECENT CALLS',
+                l10n.recentCallsHeader,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
@@ -205,7 +211,7 @@ class _WorkspacePanelState extends State<WorkspacePanel>
                     vertical: 4,
                   ),
                 ),
-                child: const Text('Clear'),
+                child: Text(l10n.clearButton),
               ),
             ],
           ),

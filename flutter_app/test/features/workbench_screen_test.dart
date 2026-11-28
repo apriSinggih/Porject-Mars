@@ -567,4 +567,31 @@ void main() {
     expect(mode, ThemeMode.dark);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('switches UI labels between English and Bahasa Indonesia', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester);
+
+    expect(find.text('Collections'), findsOneWidget);
+    expect(find.text('Send'), findsOneWidget);
+    expect(find.text('EN'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('toggle-language-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ID'), findsOneWidget);
+    expect(find.text('Koleksi'), findsOneWidget);
+    expect(find.text('Riwayat'), findsOneWidget);
+    expect(find.text('Kirim'), findsOneWidget);
+    expect(find.text('Simpan'), findsOneWidget);
+    expect(find.text('Opsi'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('toggle-language-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('EN'), findsOneWidget);
+    expect(find.text('Collections'), findsOneWidget);
+    expect(find.text('Send'), findsOneWidget);
+  });
 }
