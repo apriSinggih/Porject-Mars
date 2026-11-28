@@ -1,22 +1,41 @@
 package collection
 
-// Collection represents basic collection metadata in collection.yaml.
+// Collection represents collection.yaml metadata and defaults.
 type Collection struct {
-	Name string `yaml:"name"`
+	SchemaVersion string             `yaml:"schema_version"`
+	Name          string             `yaml:"name"`
+	Description   string             `yaml:"description"`
+	Defaults      CollectionDefaults `yaml:"defaults"`
+}
+
+// CollectionDefaults contains request settings inherited from the collection.
+type CollectionDefaults struct {
+	Headers map[string]string `yaml:"headers"`
+	Auth    AuthConfig        `yaml:"auth"`
+	Timeout string            `yaml:"timeout"`
+}
+
+// AuthConfig describes basic authentication credentials.
+type AuthConfig struct {
+	Type     string `yaml:"type"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
 }
 
 // Environment represents an environment variable set in environments/*.yaml.
 type Environment struct {
-	Name      string            `yaml:"name"`
-	Variables map[string]string `yaml:"variables"`
+	SchemaVersion string            `yaml:"schema_version"`
+	Name          string            `yaml:"name"`
+	Variables     map[string]string `yaml:"variables"`
 }
 
 // RequestSpec represents a saved HTTP request definition.
 type RequestSpec struct {
+	ID          string           `yaml:"id"`
 	Name        string           `yaml:"name"`
 	Method      string           `yaml:"method"`
 	URL         string           `yaml:"url"`
-	QueryParams []KeyValue       `yaml:"query_params"`
+	QueryParams []KeyValue       `yaml:"params"`
 	Headers     []KeyValue       `yaml:"headers"`
 	Body        RequestBody      `yaml:"body"`
 	Options     ExecutionOptions `yaml:"options"`
