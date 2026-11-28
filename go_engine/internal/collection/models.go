@@ -29,6 +29,19 @@ type Environment struct {
 	Variables     map[string]string `yaml:"variables"`
 }
 
+// Workspace is the collection configuration and all request definitions in a workspace.
+type Workspace struct {
+	Collection   Collection
+	Environments map[string]Environment
+	Requests     []WorkspaceRequest
+}
+
+// WorkspaceRequest associates a request definition with its workspace-relative file path.
+type WorkspaceRequest struct {
+	RequestSpec
+	RelativePath string
+}
+
 // RequestSpec represents a saved HTTP request definition.
 type RequestSpec struct {
 	ID          string           `yaml:"id"`
