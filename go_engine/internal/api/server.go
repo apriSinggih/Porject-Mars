@@ -4,28 +4,45 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
+	"path"
+	"sort"
+	"strings"
+	"sync"
 	"time"
+
+	"mars/go_engine/internal/collection"
+	"mars/go_engine/internal/runner"
 )
+
+const Version = "dev"
 
 // Server exposes the local HTTP IPC interface bound strictly to 127.0.0.1.
 type Server struct {
-	addr       string
-	workspace  string
-	httpServer *http.Server
+	addr            string
+	workspace       string
+	httpServer      *http.Server
+	runner          *runner.Runner
+	workspaceMu     sync.RWMutex
+	loadedWorkspace *collection.Workspace
 }
 
-// NewServer creates a basic local HTTP server bound to 127.0.0.1 on the given port.
+// NewServer creates a local HTTP server bound to 127.0.0.1 on the given port.
 func NewServer(port int, workspace string) *Server {
 	s := &Server{
 		addr:      fmt.Sprintf("127.0.0.1:%d", port),
 		workspace: workspace,
+		runner:    runner.New(),
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
+	mux.HandleFunc("GET /api/workspace", s.handleWorkspace)
+	mux.HandleFunc("POST /api/execute", s.handleExecute)
+	mux.HandleFunc("POST /api/workspace/reload", s.handleWorkspaceReload)
 
 	s.httpServer = &http.Server{
 		Addr:              s.addr,
@@ -52,9 +69,263 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(HealthResponse{
+	writeJSON(w, http.StatusOK, HealthResponse{
 		Status:    "ok",
+		Version:   Version,
 		Workspace: s.workspace,
 	})
+}
+
+func (s *Server) handleWorkspace(w http.ResponseWriter, _ *http.Request) {
+	workspace, err := s.getWorkspace()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, APIResponse[WorkspaceDTO]{
+		Success: true,
+		Data:    workspaceDTO(workspace),
+	})
+}
+
+func (s *Server) handleWorkspaceReload(w http.ResponseWriter, _ *http.Request) {
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.workspaceMu.Lock()
+	s.loadedWorkspace = workspace
+	s.workspaceMu.Unlock()
+
+	writeJSON(w, http.StatusOK, APIResponse[WorkspaceDTO]{
+		Success: true,
+		Data:    workspaceDTO(workspace),
+	})
+}
+
+func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
+	var payload ExecuteRequest
+	if err := decodeJSON(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	if err := payload.Validate(); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_execute_request", err.Error())
+		return
+	}
+
+	workspace, err := s.getWorkspace()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", err.Error())
+		return
+	}
+
+	var spec collection.RequestSpec
+	if payload.Request != nil {
+		spec = payload.Request.ToCollectionRequestSpec()
+	} else {
+		spec, err = findRequest(workspace, strings.TrimSpace(payload.RequestID))
+		if err != nil {
+			writeError(w, http.StatusNotFound, "request_not_found", err.Error())
+			return
+		}
+	}
+
+	var environment collection.Environment
+	if name := strings.TrimSpace(payload.Environment); name != "" {
+		var ok bool
+		environment, ok = workspace.Environments[name]
+		if !ok {
+			writeError(w, http.StatusBadRequest, "environment_not_found", fmt.Sprintf("environment %q was not found", name))
+			return
+		}
+	}
+
+	prepared, variables, err := collection.PrepareRequest(workspace.Collection.Defaults, spec, environment)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "request_preparation_failed", err.Error())
+		return
+	}
+	result, err := s.runner.Execute(prepared, variables)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "execution_failed", err.Error())
+		return
+	}
+
+	data := ResponseFromResult(*result)
+	writeJSON(w, http.StatusOK, ResponseWrapper{
+		Success: true,
+		Data:    &data,
+	})
+}
+
+func (s *Server) getWorkspace() (*collection.Workspace, error) {
+	s.workspaceMu.RLock()
+	workspace := s.loadedWorkspace
+	s.workspaceMu.RUnlock()
+	if workspace != nil {
+		return workspace, nil
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+	if s.loadedWorkspace == nil {
+		loaded, err := s.loadWorkspace()
+		if err != nil {
+			return nil, err
+		}
+		s.loadedWorkspace = loaded
+	}
+	return s.loadedWorkspace, nil
+}
+
+func (s *Server) loadWorkspace() (*collection.Workspace, error) {
+	if strings.TrimSpace(s.workspace) == "" {
+		return nil, fmt.Errorf("workspace path is not configured")
+	}
+	workspace, err := collection.LoadWorkspace(s.workspace)
+	if err != nil {
+		return nil, err
+	}
+	return workspace, nil
+}
+
+func findRequest(workspace *collection.Workspace, id string) (collection.RequestSpec, error) {
+	var found *collection.RequestSpec
+	for i := range workspace.Requests {
+		if workspace.Requests[i].ID != id {
+			continue
+		}
+		if found != nil {
+			return collection.RequestSpec{}, fmt.Errorf("request id %q is ambiguous", id)
+		}
+		found = &workspace.Requests[i].RequestSpec
+	}
+	if found == nil {
+		return collection.RequestSpec{}, fmt.Errorf("request id %q was not found", id)
+	}
+	return *found, nil
+}
+
+func workspaceDTO(workspace *collection.Workspace) *WorkspaceDTO {
+	environments := make([]EnvironmentDTO, 0, len(workspace.Environments))
+	for _, environment := range workspace.Environments {
+		environments = append(environments, EnvironmentDTO{
+			Name:          environment.Name,
+			SchemaVersion: environment.SchemaVersion,
+		})
+	}
+	sort.Slice(environments, func(i, j int) bool {
+		return environments[i].Name < environments[j].Name
+	})
+
+	return &WorkspaceDTO{
+		Collections: []CollectionDTO{{
+			Name:          workspace.Collection.Name,
+			Description:   workspace.Collection.Description,
+			SchemaVersion: workspace.Collection.SchemaVersion,
+			RequestTree:   requestTree(workspace.Requests),
+			Environments:  environments,
+		}},
+	}
+}
+
+type workspaceTreeNode struct {
+	node     WorkspaceNodeDTO
+	children map[string]*workspaceTreeNode
+}
+
+func requestTree(requests []collection.WorkspaceRequest) []WorkspaceNodeDTO {
+	root := make(map[string]*workspaceTreeNode)
+	for _, request := range requests {
+		relativePath := strings.TrimPrefix(request.RelativePath, "requests/")
+		parts := strings.Split(relativePath, "/")
+		if len(parts) == 0 || parts[0] == "" {
+			continue
+		}
+
+		nodes := root
+		folderPath := "requests"
+		for _, folder := range parts[:len(parts)-1] {
+			folderPath = path.Join(folderPath, folder)
+			key := "folder:" + folderPath
+			node := nodes[key]
+			if node == nil {
+				node = &workspaceTreeNode{
+					node:     WorkspaceNodeDTO{Type: "folder", Name: folder, Path: folderPath},
+					children: make(map[string]*workspaceTreeNode),
+				}
+				nodes[key] = node
+			}
+			nodes = node.children
+		}
+
+		name := request.Name
+		if name == "" {
+			name = request.ID
+		}
+		if name == "" {
+			name = strings.TrimSuffix(parts[len(parts)-1], path.Ext(parts[len(parts)-1]))
+		}
+		nodes["request:"+request.RelativePath] = &workspaceTreeNode{
+			node: WorkspaceNodeDTO{
+				Type:      "request",
+				Name:      name,
+				Path:      request.RelativePath,
+				RequestID: request.ID,
+				Method:    request.Method,
+			},
+		}
+	}
+	return sortedTree(root)
+}
+
+func sortedTree(nodes map[string]*workspaceTreeNode) []WorkspaceNodeDTO {
+	items := make([]WorkspaceNodeDTO, 0, len(nodes))
+	for _, node := range nodes {
+		item := node.node
+		if len(node.children) > 0 {
+			item.Children = sortedTree(node.children)
+		}
+		items = append(items, item)
+	}
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Name == items[j].Name {
+			return items[i].Type < items[j].Type
+		}
+		return items[i].Name < items[j].Name
+	})
+	return items
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("request body must contain one JSON value")
+		}
+		return err
+	}
+	return nil
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, APIResponse[ResponseDTO]{
+		Success: false,
+		Error:   &ErrorDTO{Code: code, Message: message},
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		log.Printf("encode API response: %v", err)
+	}
 }

@@ -10,6 +10,7 @@ import (
 // HealthResponse is returned by GET /health.
 type HealthResponse struct {
 	Status    string `json:"status"`
+	Version   string `json:"version"`
 	Workspace string `json:"workspace,omitempty"`
 }
 
@@ -96,11 +97,13 @@ type ExecutionOptionsDTO struct {
 }
 
 // ResponseWrapper is the common envelope for API responses.
-type ResponseWrapper struct {
-	Success bool         `json:"success"`
-	Data    *ResponseDTO `json:"data,omitempty"`
-	Error   *ErrorDTO    `json:"error,omitempty"`
+type APIResponse[T any] struct {
+	Success bool      `json:"success"`
+	Data    *T        `json:"data,omitempty"`
+	Error   *ErrorDTO `json:"error,omitempty"`
 }
+
+type ResponseWrapper = APIResponse[ResponseDTO]
 
 // ResponseDTO contains the executed HTTP response and its timing metrics.
 type ResponseDTO struct {
@@ -125,4 +128,52 @@ type TimingMetricsDTO struct {
 type ErrorDTO struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+// WorkspaceDTO contains the collection metadata needed to render a workspace sidebar.
+type WorkspaceDTO struct {
+	Collections []CollectionDTO `json:"collections"`
+}
+
+type CollectionDTO struct {
+	Name          string             `json:"name"`
+	Description   string             `json:"description,omitempty"`
+	SchemaVersion string             `json:"schema_version,omitempty"`
+	RequestTree   []WorkspaceNodeDTO `json:"request_tree"`
+	Environments  []EnvironmentDTO   `json:"environments"`
+}
+
+type EnvironmentDTO struct {
+	Name          string `json:"name"`
+	SchemaVersion string `json:"schema_version,omitempty"`
+}
+
+type WorkspaceNodeDTO struct {
+	Type      string             `json:"type"`
+	Name      string             `json:"name"`
+	Path      string             `json:"path"`
+	RequestID string             `json:"request_id,omitempty"`
+	Method    string             `json:"method,omitempty"`
+	Children  []WorkspaceNodeDTO `json:"children,omitempty"`
+}
+
+// ResponseFromResult converts the runner's HTTP response into the API DTO.
+func ResponseFromResult(result collection.ResponseResult) ResponseDTO {
+	metrics := result.TimingMetrics
+	return ResponseDTO{
+		Status:        result.Status,
+		StatusText:    result.StatusText,
+		Headers:       result.Headers,
+		Body:          result.Body,
+		BodySizeBytes: result.BodySizeBytes,
+		TimingMetrics: TimingMetricsDTO{
+			TotalTime:        metrics.TotalTime,
+			DNSLookup:        metrics.DNSLookup,
+			TCPConnection:    metrics.TCPConnection,
+			TLSHandshake:     metrics.TLSHandshake,
+			TTFB:             metrics.TTFB,
+			ServerProcessing: metrics.ServerProcessing,
+			ContentTransfer:  metrics.ContentTransfer,
+		},
+	}
 }
