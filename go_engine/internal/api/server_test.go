@@ -101,7 +101,8 @@ func TestExecuteEndpointAdHocAndSavedRequest(t *testing.T) {
 			t.Fatalf("decode execute response: %v", err)
 		}
 		if !result.Success || result.Data == nil || result.Data.Status != http.StatusOK ||
-			result.Data.Body != `{"ok":true}` || result.Data.TimingMetrics.TotalTime <= 0 {
+			result.Data.Body != `{"ok":true}` || result.Data.TimingMetrics.TotalTime <= 0 ||
+			result.Data.FinalURL != upstream.URL+"/items?q=hello" {
 			t.Errorf("execute response = %+v", result)
 		}
 	}

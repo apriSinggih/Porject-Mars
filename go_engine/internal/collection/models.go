@@ -89,6 +89,7 @@ type TimingMetrics struct {
 type ResponseResult struct {
 	Status        int                 `json:"status"`
 	StatusText    string              `json:"status_text"`
+	FinalURL      string              `json:"final_url,omitempty"`
 	Headers       map[string][]string `json:"headers"`
 	Body          string              `json:"body"`
 	BodySizeBytes int64               `json:"body_size_bytes"`

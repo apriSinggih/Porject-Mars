@@ -8,6 +8,7 @@ import '../environments/environment_editor_dialog.dart';
 import '../request_editor/request_builder_panel.dart';
 import '../request_editor/request_draft.dart';
 import '../response_viewer/response_viewer_panel.dart';
+import 'execution_history.dart';
 import 'workspace_panel.dart';
 
 class WorkbenchScreen extends StatefulWidget {
@@ -41,6 +42,11 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
     url: '{{BASE_URL}}/',
   );
   final Map<String, RequestDraft> _dirtyDraftsByPath = {};
+  final List<ExecutionHistoryEntry> _history = [];
+  String? _selectedHistoryId;
+  int _historyCounter = 0;
+
+  static const int _maxHistoryEntries = 50;
 
   ResponseDto? _response;
   EngineClientException? _executeError;
@@ -74,18 +80,27 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       if (!mounted) return;
 
       _applyWorkspace(result.data, preserveDirtyEdits: true);
+      if (reload) {
+        _showSnackBar('Workspace reloaded from disk');
+      }
     } on EngineClientException catch (error) {
       if (!mounted) return;
       setState(() {
         _isLoadingWorkspace = false;
         _workspaceError = error.message;
       });
+      if (reload) {
+        _showSnackBar('Reload failed: ${error.message}', isError: true);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _isLoadingWorkspace = false;
         _workspaceError = 'Failed to load workspace: $error';
       });
+      if (reload) {
+        _showSnackBar('Reload failed: $error', isError: true);
+      }
     }
   }
 
@@ -116,6 +131,10 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       _selectedRequestPath = selectedNode?.path;
       _isLoadingWorkspace = false;
       _workspaceError = null;
+
+      // Drop dirty drafts for request files that no longer exist (e.g. after switching Git branch).
+      final existingPaths = _collectRequestPaths(collections);
+      _dirtyDraftsByPath.removeWhere((path, _) => !existingPaths.contains(path));
 
       if (selectedNode != null) {
         final savedDraft = RequestDraft.fromWorkspaceNode(selectedNode);
@@ -164,11 +183,29 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
     return null;
   }
 
+  Set<String> _collectRequestPaths(List<CollectionDto> collections) {
+    final paths = <String>{};
+    void visit(List<WorkspaceNodeDto> nodes) {
+      for (final node in nodes) {
+        if (node.isRequest) {
+          paths.add(node.path);
+        }
+        visit(node.children);
+      }
+    }
+
+    for (final collection in collections) {
+      visit(collection.requestTree);
+    }
+    return paths;
+  }
+
   void _selectRequest(WorkspaceNodeDto node) {
     final savedDraft = RequestDraft.fromWorkspaceNode(node);
     final restored = _dirtyDraftsByPath[node.path] ?? savedDraft;
     setState(() {
       _selectedRequestPath = node.path;
+      _selectedHistoryId = null;
       _baselineDraft = savedDraft;
       _draft = restored;
       _response = null;
@@ -176,10 +213,64 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
     });
   }
 
+  void _selectHistoryEntry(ExecutionHistoryEntry entry) {
+    setState(() {
+      _selectedHistoryId = entry.id;
+      _selectedRequestPath = entry.requestPath;
+      _draft = entry.draft;
+      _baselineDraft = entry.draft;
+      _response = entry.response;
+      _executeError = entry.error;
+    });
+  }
+
+  void _clearHistory() {
+    setState(() {
+      _history.clear();
+      _selectedHistoryId = null;
+    });
+  }
+
+  void _recordHistory({
+    required RequestDraft draft,
+    required String? environment,
+    required String? requestPath,
+    required DateTime timestamp,
+    ResponseDto? response,
+    EngineClientException? error,
+    double? elapsedMs,
+  }) {
+    final id = 'exec-${++_historyCounter}';
+    final resolvedUrl =
+        response?.finalUrl != null && response!.finalUrl!.isNotEmpty
+        ? response.finalUrl!
+        : draft.url.trim();
+    final entry = ExecutionHistoryEntry(
+      id: id,
+      timestamp: timestamp,
+      method: draft.method,
+      finalUrl: resolvedUrl,
+      draft: draft,
+      environment: environment,
+      requestPath: requestPath,
+      statusCode: response?.status,
+      statusText: response?.statusText,
+      durationMs: response?.timingMetrics.totalMs ?? elapsedMs,
+      response: response,
+      error: error,
+    );
+    _history.insert(0, entry);
+    if (_history.length > _maxHistoryEntries) {
+      _history.removeRange(_maxHistoryEntries, _history.length);
+    }
+    _selectedHistoryId = id;
+  }
+
   void _startNewRequest() {
     const emptyDraft = RequestDraft(method: 'GET', url: '');
     setState(() {
       _selectedRequestPath = null;
+      _selectedHistoryId = null;
       _baselineDraft = emptyDraft;
       _draft = emptyDraft;
       _response = null;
@@ -275,6 +366,12 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
   Future<void> _sendRequest() async {
     if (_isSending || _draft.url.trim().isEmpty) return;
 
+    final requestSnapshot = _draft;
+    final environmentSnapshot = _selectedEnvironment;
+    final pathSnapshot = _selectedRequestPath;
+    final startedAt = DateTime.now();
+    final stopwatch = Stopwatch()..start();
+
     setState(() {
       _isSending = true;
       _executeError = null;
@@ -282,30 +379,60 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
 
     try {
       final payload = ExecuteRequestDto(
-        request: _draft.toRequestDto(),
-        environment: _selectedEnvironment,
+        request: requestSnapshot.toRequestDto(),
+        environment: environmentSnapshot,
       );
       final result = await widget.client.execute(payload);
+      stopwatch.stop();
       if (!mounted) return;
       setState(() {
         _isSending = false;
         _response = result.data;
         _executeError = null;
+        _recordHistory(
+          draft: requestSnapshot,
+          environment: environmentSnapshot,
+          requestPath: pathSnapshot,
+          timestamp: startedAt,
+          response: result.data,
+          elapsedMs: stopwatch.elapsedMicroseconds / 1000.0,
+        );
       });
     } on EngineClientException catch (error) {
+      stopwatch.stop();
       if (!mounted) return;
       setState(() {
         _isSending = false;
+        _response = null;
         _executeError = error;
+        _recordHistory(
+          draft: requestSnapshot,
+          environment: environmentSnapshot,
+          requestPath: pathSnapshot,
+          timestamp: startedAt,
+          error: error,
+          elapsedMs: stopwatch.elapsedMicroseconds / 1000.0,
+        );
       });
     } catch (error) {
+      stopwatch.stop();
       if (!mounted) return;
+      final wrapped = EngineClientException(
+        type: EngineErrorType.network,
+        message: 'Unexpected error executing request: $error',
+        cause: error,
+      );
       setState(() {
         _isSending = false;
-        _executeError = EngineClientException(
-          type: EngineErrorType.network,
-          message: 'Unexpected error executing request: $error',
-          cause: error,
+        _response = null;
+        _executeError = wrapped;
+        _recordHistory(
+          draft: requestSnapshot,
+          environment: environmentSnapshot,
+          requestPath: pathSnapshot,
+          timestamp: startedAt,
+          error: wrapped,
+          elapsedMs: stopwatch.elapsedMicroseconds / 1000.0,
         );
       });
     }
@@ -342,6 +469,8 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
               selectedEnvironment: _selectedEnvironment,
               selectedRequestPath: _selectedRequestPath,
               dirtyRequestPaths: _dirtyDraftsByPath.keys.toSet(),
+              history: _history,
+              selectedHistoryId: _selectedHistoryId,
               isLoading: _isLoadingWorkspace,
               errorMessage: _workspaceError,
               onEnvironmentChanged: (env) =>
@@ -350,6 +479,8 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
               onReload: () => _loadWorkspace(reload: true),
               onSelectRequest: _selectRequest,
               onNewRequest: _startNewRequest,
+              onSelectHistory: _selectHistoryEntry,
+              onClearHistory: _clearHistory,
             ),
           ),
           MouseRegion(

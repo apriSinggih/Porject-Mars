@@ -142,6 +142,7 @@ type ResponseWrapper = APIResponse[ResponseDTO]
 type ResponseDTO struct {
 	Status        int                 `json:"status"`
 	StatusText    string              `json:"status_text"`
+	FinalURL      string              `json:"final_url,omitempty"`
 	Headers       map[string][]string `json:"headers"`
 	Body          string              `json:"body"`
 	BodySizeBytes int64               `json:"body_size_bytes"`
@@ -224,6 +225,7 @@ func ResponseFromResult(result collection.ResponseResult) ResponseDTO {
 	return ResponseDTO{
 		Status:        result.Status,
 		StatusText:    result.StatusText,
+		FinalURL:      result.FinalURL,
 		Headers:       result.Headers,
 		Body:          result.Body,
 		BodySizeBytes: result.BodySizeBytes,

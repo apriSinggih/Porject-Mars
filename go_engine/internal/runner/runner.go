@@ -139,9 +139,15 @@ func (r *Runner) Execute(spec collection.RequestSpec, variables map[string]strin
 	}
 	end := time.Now()
 
+	finalURL := parsedURL.String()
+	if resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL.String()
+	}
+
 	return &collection.ResponseResult{
 		Status:        resp.StatusCode,
 		StatusText:    http.StatusText(resp.StatusCode),
+		FinalURL:      finalURL,
 		Headers:       resp.Header.Clone(),
 		Body:          string(responseBody),
 		BodySizeBytes: int64(len(responseBody)),

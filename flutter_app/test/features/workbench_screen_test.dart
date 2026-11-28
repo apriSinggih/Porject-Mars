@@ -97,10 +97,17 @@ class _FakeEngineClient extends EngineClient {
     return ApiResponseDto(success: true, data: _workspace);
   }
 
+  int reloadCalls = 0;
+  WorkspaceDto? reloadedWorkspace;
+
   @override
   Future<ApiResponseDto<WorkspaceDto>> reloadWorkspace({
     Duration? timeout,
   }) async {
+    reloadCalls++;
+    if (reloadedWorkspace != null) {
+      _workspace = reloadedWorkspace!;
+    }
     return ApiResponseDto(success: true, data: _workspace);
   }
 
@@ -121,6 +128,7 @@ class _FakeEngineClient extends EngineClient {
       data: ResponseDto(
         status: 200,
         statusText: 'OK',
+        finalUrl: 'http://127.0.0.1:8080/api/v1/users/1?include=profile',
         headers: {
           'Content-Type': ['application/json'],
           'X-Engine': ['mars-go'],
@@ -423,4 +431,78 @@ void main() {
       'http://127.0.0.1:9090',
     );
   });
+
+  testWidgets(
+    'reloads workspace from disk and records reviewable execution history',
+    (tester) async {
+      await pumpWorkbench(tester);
+
+      // Simulate external YAML edit / git branch switch, then reload workspace.
+      client.reloadedWorkspace = const WorkspaceDto(
+        collections: [
+          CollectionDto(
+            name: 'Reloaded Branch Collection',
+            description: 'Updated externally',
+            schemaVersion: '1',
+            environments: [EnvironmentDto(name: 'local', schemaVersion: '1')],
+            requestTree: [
+              WorkspaceNodeDto(
+                type: 'request',
+                name: 'Get User',
+                path: 'requests/users/get-user.yaml',
+                requestId: 'get-user',
+                method: 'GET',
+                request: RequestDto(
+                  id: 'get-user',
+                  name: 'Get User',
+                  method: 'GET',
+                  url: '{{BASE_URL}}/api/v1/users/1',
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key('reload-workspace-button')));
+      await tester.pumpAndSettle();
+
+      expect(client.reloadCalls, 1);
+      expect(find.text('Reloaded Branch Collection'), findsOneWidget);
+
+      // Execute a request, then inspect it in the History tab.
+      await tester.tap(find.text('Get User'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('send-button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('sidebar-history-tab')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('History (1)'), findsOneWidget);
+      expect(
+        find.text('http://127.0.0.1:8080/api/v1/users/1?include=profile'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('history-entry-exec-1')), findsOneWidget);
+
+      // Start a new blank request, then click the history entry to restore its response & draft.
+      await tester.tap(find.byKey(const Key('sidebar-collections-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('new-request-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('response-status-badge')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('sidebar-history-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('history-entry-exec-1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('200 OK'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('clear-history-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('history-entry-exec-1')), findsNothing);
+    },
+  );
 }

@@ -434,6 +434,7 @@ class ResponseDto {
   const ResponseDto({
     required this.status,
     required this.statusText,
+    this.finalUrl,
     required this.headers,
     required this.body,
     required this.bodySizeBytes,
@@ -442,6 +443,7 @@ class ResponseDto {
 
   final int status;
   final String statusText;
+  final String? finalUrl;
   final Map<String, List<String>> headers;
   final String body;
   final int bodySizeBytes;
@@ -450,6 +452,7 @@ class ResponseDto {
   factory ResponseDto.fromJson(JsonMap json) => ResponseDto(
     status: (json['status'] as num?)?.toInt() ?? 0,
     statusText: json['status_text'] as String? ?? '',
+    finalUrl: json['final_url'] as String?,
     headers: _asHeaderMap(json['headers']),
     body: json['body'] as String? ?? '',
     bodySizeBytes: (json['body_size_bytes'] as num?)?.toInt() ?? 0,
@@ -461,6 +464,7 @@ class ResponseDto {
   JsonMap toJson() => {
     'status': status,
     'status_text': statusText,
+    if (finalUrl != null && finalUrl!.isNotEmpty) 'final_url': finalUrl,
     'headers': headers,
     'body': body,
     'body_size_bytes': bodySizeBytes,
@@ -472,6 +476,7 @@ class ResponseDto {
       other is ResponseDto &&
       other.status == status &&
       other.statusText == statusText &&
+      other.finalUrl == finalUrl &&
       _headerMapEquals(other.headers, headers) &&
       other.body == body &&
       other.bodySizeBytes == bodySizeBytes &&
@@ -481,6 +486,7 @@ class ResponseDto {
   int get hashCode => Object.hash(
     status,
     statusText,
+    finalUrl,
     Object.hashAll(
       headers.entries.map((e) => Object.hash(e.key, Object.hashAll(e.value))),
     ),
