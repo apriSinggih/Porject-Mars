@@ -1,0 +1,3 @@
+name: Get User
+method: GET
+url: "{{BASE_URL}}/api/v1/users/1"

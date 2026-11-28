@@ -1,0 +1,48 @@
+# Go (go_engine)
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.*
+go.work
+go.work.sum
+go_engine/bin/
+go_engine/engine
+go_engine/go_engine
+
+# Flutter / Dart (flutter_app)
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+flutter_app/build/
+flutter_app/linux/flutter/ephemeral/
+flutter_app/windows/flutter/ephemeral/
+flutter_app/macos/Flutter/ephemeral/
+
+# Environment & local secrets
+.env
+.env.*
+*.local.yaml
+*.secret.yaml
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Agents
+prd.md
+struktur_folder.md
