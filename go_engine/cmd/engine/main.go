@@ -101,7 +101,7 @@ func monitorParent(ctx context.Context, parentPID int, stop context.CancelFunc) 
 	if parentPID <= 1 {
 		return
 	}
-	ticker := time.NewTicker(time.Second)
+	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 
 	for {

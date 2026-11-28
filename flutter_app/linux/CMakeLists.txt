@@ -126,3 +126,19 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Bundle compiled Go sidecar binary and sample_workspace when present.
+set(MARS_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+set(MARS_ENGINE_BINARY "${MARS_REPO_ROOT}/go_engine/bin/mars_engine")
+if(EXISTS "${MARS_ENGINE_BINARY}")
+  install(PROGRAMS "${MARS_ENGINE_BINARY}"
+    DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/engine"
+    COMPONENT Runtime)
+endif()
+
+set(MARS_SAMPLE_WORKSPACE "${MARS_REPO_ROOT}/go_engine/sample_workspace")
+if(EXISTS "${MARS_SAMPLE_WORKSPACE}")
+  install(DIRECTORY "${MARS_SAMPLE_WORKSPACE}"
+    DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+    COMPONENT Runtime)
+endif()
