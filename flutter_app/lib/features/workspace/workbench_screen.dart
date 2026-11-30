@@ -459,7 +459,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
     if (messenger == null) return;
     final scheme = Theme.of(context).colorScheme;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final rightPaneLeft = _sidebarWidth + 32;
+    final rightPaneLeft = 66 + _sidebarWidth + 32;
     final useRightPaneMargin = screenWidth > rightPaneLeft + 240;
 
     messenger.hideCurrentSnackBar();
@@ -490,31 +490,32 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _AppUtilityRail(onToggleTheme: widget.onToggleTheme),
+            const SizedBox(width: 12),
             SizedBox(
               width: _sidebarWidth,
               child: SurfacePanel(
                 child: WorkspacePanel(
-                    collections: _collections,
-                    environments: _environments,
-                    selectedEnvironment: _selectedEnvironment,
-                    selectedRequestPath: _selectedRequestPath,
-                    dirtyRequestPaths: _dirtyDraftsByPath.keys.toSet(),
-                    history: _history,
-                    selectedHistoryId: _selectedHistoryId,
-                    isLoading: _isLoadingWorkspace,
-                    errorMessage: _workspaceError,
-                    onEnvironmentChanged: (env) =>
-                        setState(() => _selectedEnvironment = env),
-                    onEditEnvironment: _openEnvironmentEditor,
-                    onToggleTheme: widget.onToggleTheme,
-                    onReload: () => _loadWorkspace(reload: true),
-                    onSelectRequest: _selectRequest,
-                    onNewRequest: _startNewRequest,
-                    onSelectHistory: _selectHistoryEntry,
-                    onClearHistory: _clearHistory,
-                  ),
+                  collections: _collections,
+                  environments: _environments,
+                  selectedEnvironment: _selectedEnvironment,
+                  selectedRequestPath: _selectedRequestPath,
+                  dirtyRequestPaths: _dirtyDraftsByPath.keys.toSet(),
+                  history: _history,
+                  selectedHistoryId: _selectedHistoryId,
+                  isLoading: _isLoadingWorkspace,
+                  errorMessage: _workspaceError,
+                  onEnvironmentChanged: (env) =>
+                      setState(() => _selectedEnvironment = env),
+                  onEditEnvironment: _openEnvironmentEditor,
+                  onReload: () => _loadWorkspace(reload: true),
+                  onSelectRequest: _selectRequest,
+                  onNewRequest: _startNewRequest,
+                  onSelectHistory: _selectHistoryEntry,
+                  onClearHistory: _clearHistory,
                 ),
               ),
+            ),
               MouseRegion(
                 cursor: SystemMouseCursors.resizeColumn,
                 child: GestureDetector(
@@ -641,6 +642,105 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppUtilityRail extends StatelessWidget {
+  const _AppUtilityRail({this.onToggleTheme});
+
+  final VoidCallback? onToggleTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final clay = context.clay;
+    final l10n = context.l10n;
+    final toggleLang = context.onToggleLanguage;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return SizedBox(
+      width: 54,
+      child: SurfacePanel(
+        borderRadius: 18,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          children: [
+            Tooltip(
+              message: 'Mars',
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: clay.royalBlue,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: clay.royalBlue.withValues(alpha: 0.34),
+                      offset: const Offset(0, 2),
+                      blurRadius: 7,
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'M',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+            const Spacer(),
+            if (toggleLang != null)
+              Tooltip(
+                message: l10n.switchLanguageTooltip,
+                child: NeuButton(
+                  key: const Key('toggle-language-button'),
+                  width: 36,
+                  height: 34,
+                  borderRadius: 11,
+                  padding: EdgeInsets.zero,
+                  onPressed: toggleLang,
+                  child: Text(
+                    l10n.languageCode,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      color: clay.royalBlue,
+                    ),
+                  ),
+                ),
+              ),
+            if (onToggleTheme != null) ...[
+              if (toggleLang != null) const SizedBox(height: 10),
+              Tooltip(
+                message: isDark
+                    ? l10n.switchToLightTooltip
+                    : l10n.switchToDarkTooltip,
+                child: NeuButton(
+                  key: const Key('toggle-theme-button'),
+                  width: 36,
+                  height: 34,
+                  borderRadius: 11,
+                  padding: EdgeInsets.zero,
+                  onPressed: onToggleTheme,
+                  child: Icon(
+                    isDark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    size: 17,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

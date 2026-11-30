@@ -12,7 +12,6 @@ class EnvironmentSelector extends StatelessWidget {
     required this.onChanged,
     required this.onReload,
     required this.onEditEnvironment,
-    this.onToggleTheme,
     this.isLoading = false,
   });
 
@@ -21,7 +20,6 @@ class EnvironmentSelector extends StatelessWidget {
   final ValueChanged<String?> onChanged;
   final VoidCallback onReload;
   final VoidCallback onEditEnvironment;
-  final VoidCallback? onToggleTheme;
   final bool isLoading;
 
   @override
@@ -29,7 +27,6 @@ class EnvironmentSelector extends StatelessWidget {
     final theme = Theme.of(context);
     final clay = context.clay;
     final l10n = context.l10n;
-    final toggleLang = context.onToggleLanguage;
     final isDark = theme.brightness == Brightness.dark;
     final names = environments.map((env) => env.name).toList();
     final effectiveSelection =
@@ -38,36 +35,18 @@ class EnvironmentSelector extends StatelessWidget {
         : null;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                decoration: BoxDecoration(
-                  color: clay.royalBlue,
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: [
-                    BoxShadow(
-                      color: clay.royalBlue.withValues(alpha: 0.34),
-                      offset: const Offset(0, 2),
-                      blurRadius: 7,
-                    ),
-                  ],
-                ),
-                child: const Text(
-                  'MARS',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                  ),
-                ),
+              Icon(
+                Icons.layers_outlined,
+                size: 14,
+                color: clay.royalBlue,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   l10n.environmentHeader,
@@ -79,87 +58,35 @@ class EnvironmentSelector extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (toggleLang != null)
-                Tooltip(
-                  message: l10n.switchLanguageTooltip,
-                  child: InkWell(
-                    key: const Key('toggle-language-button'),
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: toggleLang,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      margin: const EdgeInsets.only(right: 2),
-                      decoration: BoxDecoration(
-                        color: clay.panelElevated,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.05)
-                              : Colors.white.withValues(alpha: 0.70),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: clay.neuLightShadow,
-                            offset: const Offset(-2, -2),
-                            blurRadius: 4,
-                          ),
-                          BoxShadow(
-                            color: clay.clayShadow,
-                            offset: const Offset(2, 2),
-                            blurRadius: 5,
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        l10n.languageCode,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 11,
-                          color: clay.royalBlue,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (onToggleTheme != null)
-                IconButton(
-                  key: const Key('toggle-theme-button'),
-                  tooltip: isDark
-                      ? l10n.switchToLightTooltip
-                      : l10n.switchToDarkTooltip,
-                  onPressed: onToggleTheme,
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 17,
-                  icon: Icon(
-                    isDark
-                        ? Icons.light_mode_outlined
-                        : Icons.dark_mode_outlined,
-                  ),
-                ),
               IconButton(
                 key: const Key('edit-environment-button'),
                 tooltip: effectiveSelection == null
                     ? l10n.createEnvironmentTooltip
                     : l10n.editEnvironmentTooltip,
                 onPressed: isLoading ? null : onEditEnvironment,
-                visualDensity: VisualDensity.compact,
-                iconSize: 17,
+                constraints: const BoxConstraints.tightFor(
+                  width: 26,
+                  height: 26,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 16,
                 icon: Icon(
                   effectiveSelection == null
                       ? Icons.add_circle_outline
                       : Icons.tune,
                 ),
               ),
+              const SizedBox(width: 2),
               IconButton(
                 key: const Key('reload-workspace-button'),
                 tooltip: l10n.reloadWorkspaceTooltip,
                 onPressed: isLoading ? null : onReload,
-                visualDensity: VisualDensity.compact,
-                iconSize: 18,
+                constraints: const BoxConstraints.tightFor(
+                  width: 26,
+                  height: 26,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 17,
                 icon: isLoading
                     ? const SizedBox(
                         width: 14,
@@ -170,7 +97,7 @@ class EnvironmentSelector extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Container(
             decoration: BoxDecoration(
               color: clay.panelElevated,
@@ -213,7 +140,7 @@ class EnvironmentSelector extends StatelessWidget {
                 focusedBorder: InputBorder.none,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 10,
+                  vertical: 6,
                 ),
               ),
               items: [

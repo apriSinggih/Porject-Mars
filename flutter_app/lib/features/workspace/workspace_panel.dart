@@ -22,7 +22,6 @@ class WorkspacePanel extends StatefulWidget {
     required this.errorMessage,
     required this.onEnvironmentChanged,
     required this.onEditEnvironment,
-    this.onToggleTheme,
     required this.onReload,
     required this.onSelectRequest,
     required this.onNewRequest,
@@ -41,7 +40,6 @@ class WorkspacePanel extends StatefulWidget {
   final String? errorMessage;
   final ValueChanged<String?> onEnvironmentChanged;
   final VoidCallback onEditEnvironment;
-  final VoidCallback? onToggleTheme;
   final VoidCallback onReload;
   final ValueChanged<WorkspaceNodeDto> onSelectRequest;
   final VoidCallback onNewRequest;
@@ -95,7 +93,6 @@ class _WorkspacePanelState extends State<WorkspacePanel>
           selectedEnvironment: widget.selectedEnvironment,
           onChanged: widget.onEnvironmentChanged,
           onEditEnvironment: widget.onEditEnvironment,
-          onToggleTheme: widget.onToggleTheme,
           onReload: widget.onReload,
           isLoading: widget.isLoading,
         ),
@@ -142,10 +139,10 @@ class _WorkspacePanelState extends State<WorkspacePanel>
                 children: [
                   Expanded(child: _buildBody(context)),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
                     child: NeuButton(
                       key: const Key('new-request-button'),
-                      height: 36,
+                      height: 34,
                       borderRadius: 12,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       onPressed: widget.onNewRequest,
@@ -406,7 +403,7 @@ class _CollectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -491,7 +488,7 @@ class _FolderTileState extends State<_FolderTile> {
           hoverColor: Colors.transparent,
           onTap: widget.onTap,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(6.0 + widget.depth * 14, 6, 8, 6),
+            padding: EdgeInsets.fromLTRB(6.0 + widget.depth * 14, 4.5, 8, 4.5),
             child: Row(
               children: [
                 Icon(
@@ -867,7 +864,7 @@ class _SegmentedSidebarTab extends StatelessWidget {
           borderRadius: BorderRadius.circular(9),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5.5, horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 8),
             child: Center(
               child: Text(
                 label,
