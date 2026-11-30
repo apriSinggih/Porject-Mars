@@ -168,24 +168,27 @@ class _EngineStartupScreen extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: AppPalette.softPink.withValues(alpha: 0.40),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: const Color(0xFFE699B4),
-                            width: 1.5,
-                          ),
-                        ),
-                          child: const Text(
-                            'MARS',
-                            style: TextStyle(
-                              color: AppPalette.pinkInk,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                              letterSpacing: 1.0,
+                          color: AppPalette.royalBlue,
+                          borderRadius: BorderRadius.circular(11),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppPalette.royalBlue.withValues(alpha: 0.35),
+                              offset: const Offset(0, 3),
+                              blurRadius: 8,
                             ),
+                          ],
+                        ),
+                        child: const Text(
+                          'MARS',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            letterSpacing: 1.0,
                           ),
                         ),
+                      ),
                         const SizedBox(width: 10),
                         Text(
                           'Local API Client',

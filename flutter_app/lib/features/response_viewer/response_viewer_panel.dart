@@ -7,6 +7,7 @@ import '../../core/engine_client.dart';
 import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
+import '../../shared/widgets/surface_panel.dart';
 
 class ResponseViewerPanel extends StatefulWidget {
   const ResponseViewerPanel({
@@ -383,7 +384,7 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
               child: Row(
                 children: [
                   Expanded(
@@ -409,36 +410,43 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                       ],
                     ),
                   ),
-                  OutlinedButton.icon(
+                  NeuButton(
                     key: const Key('copy-response-summary-button'),
+                    borderRadius: 10,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
                     onPressed: () => _copyToClipboard(
                       _buildSummaryText(response),
                       l10n.summaryCopiedMessage,
                     ),
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.copy_all_outlined, size: 15),
+                        const SizedBox(width: 6),
+                        Text(l10n.copySummaryButton),
+                      ],
                     ),
-                    icon: const Icon(Icons.copy_all_outlined, size: 15),
-                    label: Text(l10n.copySummaryButton),
                   ),
                 ],
               ),
             ),
             _TimingBreakdownBar(metrics: response.timingMetrics),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: TabBar(
                 controller: _tabController,
                 tabAlignment: TabAlignment.start,
                 isScrollable: true,
+                indicator: UnderlineTabIndicator(
+                  borderRadius: BorderRadius.circular(2),
+                  borderSide: BorderSide(
+                    color: context.clay.royalBlue,
+                    width: 3,
+                  ),
+                ),
                 tabs: [
                   Tab(text: l10n.responseBodyTab),
                   Tab(text: '${l10n.responseHeadersTab} ($headerCount)'),
@@ -536,23 +544,27 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                   ),
                 ],
               ),
-              OutlinedButton.icon(
+              NeuButton(
                 key: const Key('copy-response-body-button'),
+                borderRadius: 10,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 onPressed: fullDisplayText.isEmpty
                     ? null
                     : () => _copyToClipboard(
                         fullDisplayText,
                         'Response body copied to clipboard',
                       ),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.copy, size: 14),
+                    const SizedBox(width: 6),
+                    Text(isTruncated ? 'Copy Full Body' : 'Copy Body'),
+                  ],
                 ),
-                icon: const Icon(Icons.copy, size: 15),
-                label: Text(isTruncated ? 'Copy Full Body' : 'Copy Body'),
               ),
             ],
           ),
@@ -578,50 +590,53 @@ class _ResponseViewerPanelState extends State<ResponseViewerPanel>
                 : null,
           ),
         Expanded(
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: theme.colorScheme.outlineVariant),
-            ),
-            child: visibleText.isEmpty
-                ? Center(
-                    child: Text(
-                      '(empty response body)',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                : SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SelectableText(
-                          visibleText,
-                          key: const Key('response-body-text'),
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 13,
-                            height: 1.45,
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+            child: NeuInsetBox(
+              borderRadius: 14,
+              padding: const EdgeInsets.all(14),
+              child: visibleText.isEmpty
+                  ? Center(
+                      child: Text(
+                        '(empty response body)',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        if (isTruncated && isLargeForPreview)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Text(
-                              '… truncated (${_formatBytes(fullDisplayText.length - visibleText.length)} more)',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontFamily: 'monospace',
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SelectableText(
+                            visibleText,
+                            key: const Key('response-body-text'),
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 13,
+                              height: 1.5,
+                              color: theme.brightness == Brightness.dark
+                                  ? (_isJsonBody
+                                        ? const Color(0xFF7EE787)
+                                        : const Color(0xFFE6EDF3))
+                                  : theme.colorScheme.onSurface,
                             ),
                           ),
-                      ],
+                          if (isTruncated && isLargeForPreview)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                '… truncated (${_formatBytes(fullDisplayText.length - visibleText.length)} more)',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontFamily: 'monospace',
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ],
@@ -913,11 +928,11 @@ class _StatusBadge extends StatelessWidget {
     final label = statusText.isEmpty ? '$status' : '$status $statusText';
     return Container(
       key: const Key('response-status-badge'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.2),
       ),
       child: Text(
         label,
@@ -946,17 +961,18 @@ class _MetricSummaryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final clay = context.clay;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(6),
+        color: clay.panelInset,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 4),
+          const SizedBox(width: 5),
           Text(
             '$label: ',
             style: theme.textTheme.labelSmall?.copyWith(
@@ -981,14 +997,15 @@ class _TimingBreakdownBar extends StatelessWidget {
 
   final TimingMetricsDto metrics;
 
-  static const _dnsColor = AppPalette.blue;
-  static const _tcpColor = AppPalette.lavender;
-  static const _tlsColor = AppPalette.softPink;
-  static const _waitColor = AppPalette.orange;
-  static const _transferColor = AppPalette.mint;
+  static const _dnsColor = AppPalette.royalBlue;
+  static const _tcpColor = Color(0xFF6366F1);
+  static const _tlsColor = Color(0xFFEC4899);
+  static const _waitColor = AppPalette.nitroOrange;
+  static const _transferColor = Color(0xFF16A34A);
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final waitMs = (metrics.ttfbMs -
             metrics.dnsLookupMs -
             metrics.tcpConnectionMs -
@@ -1006,40 +1023,62 @@ class _TimingBreakdownBar extends StatelessWidget {
     final clay = context.clay;
     return Container(
       key: const Key('timing-breakdown-bar'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      margin: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: clay.panelElevated,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: clay.panelBorder),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.white.withValues(alpha: 0.65),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: clay.neuLightShadow,
+            offset: const Offset(-4, -4),
+            blurRadius: 10,
+          ),
+          BoxShadow(
+            color: clay.clayShadow,
+            offset: const Offset(4, 4),
+            blurRadius: 12,
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (segments.isNotEmpty) ...[
-            ClipRRect(
+            SizedBox(
               key: const Key('timing-visual-bar'),
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                height: 7,
-                child: Row(
-                  children: [
-                    for (final seg in segments)
-                      Expanded(
-                        flex: (seg.ms * 100).round().clamp(1, 1000000),
-                        child: Tooltip(
-                          message: '${seg.label}: ${_formatMs(seg.ms)}',
-                          child: Container(color: seg.color),
+              height: 8,
+              child: Row(
+                children: [
+                  for (var i = 0; i < segments.length; i++)
+                    Expanded(
+                      flex: (segments[i].ms * 100).round().clamp(1, 1000000),
+                      child: Tooltip(
+                        message:
+                            '${segments[i].label}: ${_formatMs(segments[i].ms)}',
+                        child: Container(
+                          margin: EdgeInsets.only(
+                            right: i == segments.length - 1 ? 0 : 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: segments[i].color,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
           ],
           Wrap(
-            spacing: 14,
+            spacing: 16,
             runSpacing: 6,
             children: [
               _TimingPhaseItem(
@@ -1096,31 +1135,37 @@ class _TimingPhaseItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final labelColor = emphasize
+        ? theme.colorScheme.onSurface
+        : (color ?? theme.colorScheme.onSurfaceVariant);
+    final valueColor = emphasize
+        ? theme.colorScheme.onSurface
+        : (color ?? theme.colorScheme.onSurface);
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (color != null) ...[
           Container(
-            width: 7,
-            height: 7,
+            width: 8,
+            height: 8,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 5),
         ],
         Text(
           '$label ',
           style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: labelColor,
+            fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
         Text(
           value,
           style: theme.textTheme.labelSmall?.copyWith(
             fontFamily: 'monospace',
-            fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
-            color: emphasize
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurface,
+            fontWeight: emphasize ? FontWeight.w800 : FontWeight.w700,
+            color: valueColor,
           ),
         ),
       ],

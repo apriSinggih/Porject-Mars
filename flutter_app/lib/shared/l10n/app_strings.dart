@@ -56,6 +56,7 @@ class AppStrings {
     required this.historyTab,
     required this.workspaceHeader,
     required this.newButton,
+    required this.newRequestButton,
     required this.recentCallsHeader,
     required this.clearButton,
     required this.loadingWorkspace,
@@ -142,6 +143,7 @@ class AppStrings {
   final String historyTab;
   final String workspaceHeader;
   final String newButton;
+  final String newRequestButton;
   final String recentCallsHeader;
   final String clearButton;
   final String loadingWorkspace;
@@ -231,6 +233,7 @@ class AppStrings {
     historyTab: 'History',
     workspaceHeader: 'WORKSPACE',
     newButton: 'New',
+    newRequestButton: 'New Request',
     recentCallsHeader: 'RECENT CALLS',
     clearButton: 'Clear',
     loadingWorkspace: 'Loading workspace...',
@@ -325,6 +328,7 @@ class AppStrings {
     historyTab: 'Riwayat',
     workspaceHeader: 'WORKSPACE',
     newButton: 'Baru',
+    newRequestButton: 'Request Baru',
     recentCallsHeader: 'PANGGILAN TERAKHIR',
     clearButton: 'Bersihkan',
     loadingWorkspace: 'Memuat workspace...',

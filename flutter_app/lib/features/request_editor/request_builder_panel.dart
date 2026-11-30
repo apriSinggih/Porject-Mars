@@ -6,6 +6,7 @@ import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/method_badge.dart';
+import '../../shared/widgets/surface_panel.dart';
 import 'request_draft.dart';
 
 class RequestBuilderPanel extends StatefulWidget {
@@ -41,7 +42,6 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
   late final TextEditingController _bodyController;
   late final TextEditingController _timeoutController;
   String? _jsonError;
-  bool _sendHovered = false;
 
   @override
   void initState() {
@@ -217,12 +217,14 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
           ],
         );
 
+        final clay = context.clay;
+        final isDark = theme.brightness == Brightness.dark;
         final content = Column(
           mainAxisSize: compactHeight ? MainAxisSize.min : MainAxisSize.max,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -241,7 +243,8 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                       : l10n.untitledRequest,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 17,
                                   ),
                                 ),
                               ),
@@ -249,14 +252,12 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                 const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
+                                    horizontal: 9,
+                                    vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: theme
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(12),
+                                    color: clay.panelInset,
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
                                     draft.id!,
@@ -272,17 +273,17 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                 Container(
                                   key: const Key('request-dirty-badge'),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
+                                    horizontal: 9,
+                                    vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: context.clay.warningInk.withValues(
+                                    color: clay.nitroOrange.withValues(
                                       alpha: 0.14,
                                     ),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: context.clay.warningInk.withValues(
-                                        alpha: 0.35,
+                                      color: clay.nitroOrange.withValues(
+                                        alpha: 0.45,
                                       ),
                                     ),
                                   ),
@@ -292,7 +293,7 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                       Icon(
                                         Icons.circle,
                                         size: 7,
-                                        color: context.clay.warningInk,
+                                        color: clay.nitroOrange,
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
@@ -300,7 +301,7 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
-                                          color: context.clay.warningInk,
+                                          color: clay.nitroOrange,
                                         ),
                                       ),
                                     ],
@@ -311,34 +312,39 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                           ),
                         ),
                         const SizedBox(width: 8),
-                        OutlinedButton.icon(
+                        NeuButton(
                           key: const Key('save-request-button'),
+                          borderRadius: 10,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
                           onPressed:
                               widget.isSaving ||
                                   draft.url.trim().isEmpty ||
                                   !widget.isDirty
                               ? null
                               : widget.onSave,
-                          style: OutlinedButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                          ),
-                          icon: widget.isSaving
-                              ? const SizedBox(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (widget.isSaving)
+                                const SizedBox(
                                   width: 14,
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.save_outlined, size: 16),
-                          label: Text(
-                            widget.isSaving
-                                ? l10n.savingButton
-                                : l10n.saveButton,
+                              else
+                                const Icon(Icons.save_outlined, size: 15),
+                              const SizedBox(width: 6),
+                              Text(
+                                widget.isSaving
+                                    ? l10n.savingButton
+                                    : l10n.saveButton,
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -346,90 +352,143 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                   ),
                   Row(
                     children: [
-                      SizedBox(
-                        width: 128,
-                        child: DropdownButtonFormField<String>(
-                          key: const Key('method-dropdown'),
-                          initialValue: draft.method,
-                          isExpanded: true,
-                          borderRadius: BorderRadius.circular(16),
-                          dropdownColor: context.clay.dropdownSurface,
-                          elevation: 6,
-                          icon: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 20,
-                            color: theme.colorScheme.onSurfaceVariant,
+                      Container(
+                        width: 112,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: clay.panelElevated,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : Colors.white.withValues(alpha: 0.65),
                           ),
-                          decoration: const InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 11,
+                          boxShadow: [
+                            BoxShadow(
+                              color: clay.neuLightShadow,
+                              offset: const Offset(-3, -3),
+                              blurRadius: 7,
                             ),
-                          ),
-                          items: [
-                            for (final method in kSupportedHttpMethods)
-                              DropdownMenuItem<String>(
-                                value: method,
-                                child: Text(
-                                  method,
-                                  style: TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w700,
-                                    color: httpMethodColor(
-                                      method,
-                                      theme.colorScheme,
-                                      clay: context.clay,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            BoxShadow(
+                              color: clay.clayShadow,
+                              offset: const Offset(3, 3),
+                              blurRadius: 8,
+                            ),
                           ],
-                          onChanged: widget.isSending
-                              ? null
-                              : (value) {
-                                  if (value != null) {
-                                    widget.onChanged(
-                                      (d) => d.copyWith(method: value),
-                                    );
-                                  }
-                                },
+                        ),
+                        child: Center(
+                          child: DropdownButtonFormField<String>(
+                            key: const Key('method-dropdown'),
+                            initialValue: draft.method,
+                            isExpanded: true,
+                            isDense: true,
+                            borderRadius: BorderRadius.circular(14),
+                            dropdownColor: clay.dropdownSurface,
+                            elevation: 6,
+                            icon: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 19,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            decoration: const InputDecoration(
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                            ),
+                            items: [
+                              for (final method in kSupportedHttpMethods)
+                                DropdownMenuItem<String>(
+                                  value: method,
+                                  child: Text(
+                                    method,
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontWeight: FontWeight.w800,
+                                      color: httpMethodColor(
+                                        method,
+                                        theme.colorScheme,
+                                        clay: clay,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            onChanged: widget.isSending
+                                ? null
+                                : (value) {
+                                    if (value != null) {
+                                      widget.onChanged(
+                                        (d) => d.copyWith(method: value),
+                                      );
+                                    }
+                                  },
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: TextField(
-                          key: const Key('url-input'),
-                          controller: _urlController,
-                          enabled: !widget.isSending,
-                          onSubmitted: (_) => widget.onSend(),
-                          onChanged: (value) =>
-                              widget.onChanged((d) => d.copyWith(url: value)),
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 13.5,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: l10n.urlHint,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            suffixIcon: Tooltip(
-                              message: l10n.varPlaceholderTooltip,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                        child: NeuInsetBox(
+                          borderRadius: 12,
+                          height: 44,
+                          child: Center(
+                            child: TextField(
+                              key: const Key('url-input'),
+                              controller: _urlController,
+                              enabled: !widget.isSending,
+                              onSubmitted: (_) => widget.onSend(),
+                              onChanged: (value) =>
+                                  widget.onChanged((d) => d.copyWith(url: value)),
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 13.5,
+                              ),
+                              decoration: InputDecoration(
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                hintText: l10n.urlHint,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
                                 ),
-                                child: Center(
-                                  widthFactor: 1,
-                                  child: Text(
-                                    '{{VAR}}',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontFamily: 'monospace',
-                                      fontWeight: FontWeight.w700,
-                                      color: urlVariables.isNotEmpty
-                                          ? theme.colorScheme.primary
-                                          : theme.colorScheme.onSurfaceVariant,
+                                suffixIcon: Tooltip(
+                                  message: l10n.varPlaceholderTooltip,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 7,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: clay.royalBlue.withValues(
+                                          alpha: isDark ? 0.22 : 0.14,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '{{VAR}}',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              fontFamily: 'monospace',
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 10.5,
+                                              color: urlVariables.isNotEmpty
+                                                  ? clay.royalBlue
+                                                  : theme.colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -438,75 +497,54 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      MouseRegion(
-                        onEnter: (_) => setState(() => _sendHovered = true),
-                        onExit: (_) => setState(() => _sendHovered = false),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow:
-                                widget.isSending || draft.url.trim().isEmpty
-                                ? null
-                                : [
-                                    BoxShadow(
-                                      color: _sendHovered
-                                          ? AppPalette.softPink.withValues(
-                                              alpha: 0.35,
-                                            )
-                                          : context.clay.clayShadow,
-                                      offset: const Offset(0, 3),
-                                      blurRadius: 10,
-                                      spreadRadius: -1,
-                                    ),
-                                  ],
-                          ),
-                          child: FilledButton.icon(
-                            key: const Key('send-button'),
-                            onPressed:
-                                widget.isSending || draft.url.trim().isEmpty
-                                ? null
-                                : widget.onSend,
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 14,
+                      const SizedBox(width: 10),
+                      NeuButton(
+                        key: const Key('send-button'),
+                        height: 44,
+                        borderRadius: 12,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        isPrimaryNitro: true,
+                        onPressed: widget.isSending || draft.url.trim().isEmpty
+                            ? null
+                            : widget.onSend,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.isSending) ...[
+                              const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               ),
-                              side: BorderSide(
-                                color:
-                                    widget.isSending || draft.url.trim().isEmpty
-                                    ? context.clay.panelBorder
-                                    : _sendHovered
-                                    ? AppPalette.softPink
-                                    : context.clay.sendBorder,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            icon: widget.isSending
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.send, size: 16),
-                            label: Text(
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
                               widget.isSending
                                   ? l10n.sendingButton
                                   : l10n.sendButton,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
                             ),
-                          ),
+                            if (!widget.isSending) ...[
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 17,
+                                color: Colors.white,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   _VariableHintBar(
                     variables: urlVariables,
                     activeEnvironment: widget.activeEnvironment,
@@ -514,16 +552,19 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                 ],
               ),
             ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: TabBar(
                 controller: _tabController,
                 tabAlignment: TabAlignment.start,
                 isScrollable: true,
+                indicator: UnderlineTabIndicator(
+                  borderRadius: BorderRadius.circular(2),
+                  borderSide: BorderSide(
+                    color: clay.nitroOrange,
+                    width: 3,
+                  ),
+                ),
                 tabs: [
                   Tab(
                     text: draft.activeParamCount > 0
@@ -592,11 +633,22 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
               ),
               const Spacer(),
               if (mode == RequestBodyMode.json)
-                OutlinedButton.icon(
+                NeuButton(
                   key: const Key('format-json-button'),
+                  borderRadius: 10,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   onPressed: _formatJsonBody,
-                  icon: const Icon(Icons.auto_fix_high, size: 16),
-                  label: const Text('Format JSON'),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.auto_fix_high, size: 15),
+                      SizedBox(width: 6),
+                      Text('Format JSON'),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -621,31 +673,35 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                       ),
                     ),
                   )
-                : TextField(
-                    key: const Key('body-raw-input'),
-                    controller: _bodyController,
-                    maxLines: null,
-                    expands: true,
-                    textAlignVertical: TextAlignVertical.top,
-                    onChanged: (value) {
-                      if (_jsonError != null) {
-                        setState(() => _jsonError = null);
-                      }
-                      widget.onChanged((d) => d.copyWith(bodyRaw: value));
-                    },
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 13,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: mode == RequestBodyMode.json
-                          ? '{\n  "key": "value"\n}'
-                          : 'Enter plain text request body...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
+                : NeuInsetBox(
+                    borderRadius: 12,
+                    padding: const EdgeInsets.all(10),
+                    child: TextField(
+                      key: const Key('body-raw-input'),
+                      controller: _bodyController,
+                      maxLines: null,
+                      expands: true,
+                      textAlignVertical: TextAlignVertical.top,
+                      onChanged: (value) {
+                        if (_jsonError != null) {
+                          setState(() => _jsonError = null);
+                        }
+                        widget.onChanged((d) => d.copyWith(bodyRaw: value));
+                      },
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 13,
                       ),
-                      filled: true,
-                      fillColor: theme.colorScheme.surfaceContainerLowest,
+                      decoration: InputDecoration(
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: mode == RequestBodyMode.json
+                            ? '{\n  "key": "value"\n}'
+                            : 'Enter plain text request body...',
+                      ),
                     ),
                   ),
           ),
@@ -655,36 +711,42 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
   }
 
   Widget _buildOptionsTab(BuildContext context) {
-    final theme = Theme.of(context);
     final draft = widget.draft;
 
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
-          child: TextField(
-            key: const Key('options-timeout-input'),
-            controller: _timeoutController,
-            onChanged: (value) =>
-                widget.onChanged((d) => d.copyWith(timeout: value)),
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
-            decoration: InputDecoration(
-              labelText: 'Request Timeout',
-              hintText: 'e.g. 5s, 1500ms',
-              helperText:
-                  'Uses Go duration syntax (ms, s, m). Leave empty for default.',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+          child: NeuInsetBox(
+            borderRadius: 12,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: TextField(
+              key: const Key('options-timeout-input'),
+              controller: _timeoutController,
+              onChanged: (value) =>
+                  widget.onChanged((d) => d.copyWith(timeout: value)),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+              decoration: const InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                labelText: 'Request Timeout',
+                hintText: 'e.g. 5s, 1500ms',
+                helperText:
+                    'Uses Go duration syntax (ms, s, m). Leave empty for default.',
+                contentPadding: EdgeInsets.symmetric(vertical: 4),
               ),
-              filled: true,
-              fillColor: theme.colorScheme.surfaceContainerLowest,
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
         SwitchListTile(
           key: const Key('options-follow-redirects-switch'),
+          dense: true,
+          visualDensity: VisualDensity.compact,
           contentPadding: EdgeInsets.zero,
           title: const Text('Follow Redirects'),
           subtitle: const Text(
@@ -696,6 +758,8 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
         ),
         SwitchListTile(
           key: const Key('options-skip-tls-switch'),
+          dense: true,
+          visualDensity: VisualDensity.compact,
           contentPadding: EdgeInsets.zero,
           title: const Text('Skip TLS Verification'),
           subtitle: const Text(
@@ -867,15 +931,26 @@ class _KeyValueEditorTabState extends State<_KeyValueEditorTab> {
         children: [
           Row(
             children: [
-              OutlinedButton.icon(
+              NeuButton(
                 key: Key('add-${widget.rowKeyPrefix}-button'),
+                borderRadius: 10,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 onPressed: widget.onAdd,
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(widget.addLabel),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.add, size: 15),
+                    const SizedBox(width: 5),
+                    Text(widget.addLabel),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Expanded(
             child: widget.rows.isEmpty
                 ? Center(
@@ -888,7 +963,7 @@ class _KeyValueEditorTabState extends State<_KeyValueEditorTab> {
                   )
                 : ListView.separated(
                     itemCount: widget.rows.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final row = widget.rows[index];
                       final controllers = _controllers[index];
@@ -901,47 +976,64 @@ class _KeyValueEditorTabState extends State<_KeyValueEditorTab> {
                               row.copyWith(enabled: checked ?? true),
                             ),
                           ),
+                          const SizedBox(width: 4),
                           Expanded(
                             flex: 2,
-                            child: TextField(
-                              key: Key('${widget.rowKeyPrefix}-key-$index'),
-                              controller: controllers.key,
-                              onChanged: (value) => widget.onUpdate(
-                                index,
-                                row.copyWith(key: value),
-                              ),
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 13,
-                              ),
-                              decoration: InputDecoration(
-                                isDense: true,
-                                hintText: widget.keyHint,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(6),
+                            child: NeuInsetBox(
+                              borderRadius: 10,
+                              child: TextField(
+                                key: Key('${widget.rowKeyPrefix}-key-$index'),
+                                controller: controllers.key,
+                                onChanged: (value) => widget.onUpdate(
+                                  index,
+                                  row.copyWith(key: value),
+                                ),
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 13,
+                                ),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  hintText: widget.keyHint,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           Expanded(
                             flex: 3,
-                            child: TextField(
-                              key: Key('${widget.rowKeyPrefix}-value-$index'),
-                              controller: controllers.value,
-                              onChanged: (value) => widget.onUpdate(
-                                index,
-                                row.copyWith(value: value),
-                              ),
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 13,
-                              ),
-                              decoration: InputDecoration(
-                                isDense: true,
-                                hintText: widget.valueHint,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(6),
+                            child: NeuInsetBox(
+                              borderRadius: 10,
+                              child: TextField(
+                                key: Key('${widget.rowKeyPrefix}-value-$index'),
+                                controller: controllers.value,
+                                onChanged: (value) => widget.onUpdate(
+                                  index,
+                                  row.copyWith(value: value),
+                                ),
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 13,
+                                ),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  hintText: widget.valueHint,
                                 ),
                               ),
                             ),

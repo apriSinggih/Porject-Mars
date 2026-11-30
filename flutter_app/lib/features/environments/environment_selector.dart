@@ -38,23 +38,36 @@ class EnvironmentSelector extends StatelessWidget {
         : null;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.layers_outlined,
-                size: 15,
-                color: theme.colorScheme.onSurfaceVariant,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: clay.royalBlue,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: [
+                    BoxShadow(
+                      color: clay.royalBlue.withValues(alpha: 0.34),
+                      offset: const Offset(0, 2),
+                      blurRadius: 7,
+                    ),
+                  ],
+                ),
+                child: const Text(
+                  'MARS',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                  ),
+                ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   l10n.environmentHeader,
@@ -63,6 +76,7 @@ class EnvironmentSelector extends StatelessWidget {
                     letterSpacing: 0.8,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (toggleLang != null)
@@ -81,7 +95,23 @@ class EnvironmentSelector extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: clay.panelElevated,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: clay.panelBorder),
+                        border: Border.all(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.white.withValues(alpha: 0.70),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: clay.neuLightShadow,
+                            offset: const Offset(-2, -2),
+                            blurRadius: 4,
+                          ),
+                          BoxShadow(
+                            color: clay.clayShadow,
+                            offset: const Offset(2, 2),
+                            blurRadius: 5,
+                          ),
+                        ],
                       ),
                       child: Text(
                         l10n.languageCode,
@@ -89,6 +119,7 @@ class EnvironmentSelector extends StatelessWidget {
                           fontFamily: 'monospace',
                           fontWeight: FontWeight.w800,
                           fontSize: 11,
+                          color: clay.royalBlue,
                         ),
                       ),
                     ),
@@ -139,68 +170,95 @@ class EnvironmentSelector extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<String?>(
-            key: const Key('environment-dropdown'),
-            initialValue: effectiveSelection,
-            isExpanded: true,
-            isDense: true,
-            borderRadius: BorderRadius.circular(16),
-            dropdownColor: clay.dropdownSurface,
-            elevation: 6,
-            icon: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            decoration: const InputDecoration(
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: clay.panelElevated,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.white.withValues(alpha: 0.65),
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: clay.neuLightShadow,
+                  offset: const Offset(-3, -3),
+                  blurRadius: 7,
+                ),
+                BoxShadow(
+                  color: clay.clayShadow,
+                  offset: const Offset(3, 3),
+                  blurRadius: 8,
+                ),
+              ],
             ),
-            items: [
-              DropdownMenuItem<String?>(
-                value: null,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.layers_clear_outlined,
-                      size: 15,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        l10n.noEnvironment,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+            child: DropdownButtonFormField<String?>(
+              key: const Key('environment-dropdown'),
+              initialValue: effectiveSelection,
+              isExpanded: true,
+              isDense: true,
+              borderRadius: BorderRadius.circular(14),
+              dropdownColor: clay.dropdownSurface,
+              elevation: 6,
+              icon: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              decoration: const InputDecoration(
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
               ),
-              for (final env in environments)
+              items: [
                 DropdownMenuItem<String?>(
-                  value: env.name,
+                  value: null,
                   child: Row(
                     children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: AppPalette.mint,
-                          shape: BoxShape.circle,
-                        ),
+                      Icon(
+                        Icons.layers_clear_outlined,
+                        size: 15,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(env.name, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          l10n.noEnvironment,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
                 ),
-            ],
-            onChanged: isLoading ? null : onChanged,
+                for (final env in environments)
+                  DropdownMenuItem<String?>(
+                    value: env.name,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: clay.royalBlue,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(env.name, overflow: TextOverflow.ellipsis),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged: isLoading ? null : onChanged,
+            ),
           ),
         ],
       ),

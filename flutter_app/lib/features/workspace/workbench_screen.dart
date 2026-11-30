@@ -458,8 +458,17 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final scheme = Theme.of(context).colorScheme;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final rightPaneLeft = _sidebarWidth + 32;
+    final useRightPaneMargin = screenWidth > rightPaneLeft + 240;
+
+    messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: useRightPaneMargin
+            ? EdgeInsets.fromLTRB(rightPaneLeft, 0, 24, 16)
+            : null,
         content: Text(
           message,
           style: isError ? TextStyle(color: scheme.onErrorContainer) : null,
@@ -477,7 +486,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       onToggleLanguage: _toggleLanguage,
       child: Scaffold(
         body: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -519,13 +528,15 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                     });
                   },
                   child: SizedBox(
-                    width: 14,
+                    width: 16,
                     child: Center(
                       child: Container(
                         width: 4,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: context.clay.panelBorderStrong,
+                          color: context.clay.panelBorderStrong.withValues(
+                            alpha: 0.65,
+                          ),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -537,7 +548,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final totalHeight = constraints.maxHeight;
-                    const dividerHeight = 14.0;
+                    const dividerHeight = 16.0;
                     final usableHeight = (totalHeight - dividerHeight).clamp(
                       0.0,
                       double.infinity,
@@ -599,7 +610,8 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                                   width: 42,
                                   height: 4,
                                   decoration: BoxDecoration(
-                                    color: context.clay.panelBorderStrong,
+                                    color: context.clay.panelBorderStrong
+                                        .withValues(alpha: 0.65),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 ),

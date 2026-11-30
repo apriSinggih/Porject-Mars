@@ -30,10 +30,12 @@ class HttpMethodBadge extends StatelessWidget {
     super.key,
     required this.method,
     this.compact = false,
+    this.plain = false,
   });
 
   final String method;
   final bool compact;
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +45,22 @@ class HttpMethodBadge extends StatelessWidget {
       Theme.of(context).colorScheme,
       clay: context.clay,
     );
+
+    if (plain) {
+      return SizedBox(
+        width: compact ? 38 : 44,
+        child: Text(
+          normalized,
+          style: TextStyle(
+            color: color,
+            fontSize: compact ? 10.5 : 11.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.3,
+            fontFamily: 'monospace',
+          ),
+        ),
+      );
+    }
 
     return Container(
       constraints: BoxConstraints(minWidth: compact ? 44 : 54),
