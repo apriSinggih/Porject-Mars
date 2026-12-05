@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/engine_client.dart';
+import '../../core/window_chrome.dart';
 import '../../shared/l10n/app_strings.dart';
 import '../../shared/models/api_models.dart';
 import '../../shared/theme/app_theme.dart';
+import '../../shared/widgets/mars_logo.dart';
 import '../../shared/widgets/surface_panel.dart';
 import '../environments/environment_editor_dialog.dart';
 import '../request_editor/request_builder_panel.dart';
@@ -165,6 +167,26 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
         }
       }
     });
+    _syncWindowMeta();
+  }
+
+  void _syncWindowMeta() {
+    final selectedNode = _selectedRequestPath == null
+        ? null
+        : _findNodeByPath(_collections, _selectedRequestPath!);
+    final reqName = selectedNode?.name.trim().isNotEmpty == true
+        ? selectedNode!.name.trim()
+        : (_draft.name ?? '').trim();
+    final envName = _selectedEnvironment?.trim() ?? '';
+    final parts = <String>[
+      if (reqName.isNotEmpty) reqName,
+      if (envName.isNotEmpty) envName,
+    ];
+    final subtitle = parts.isEmpty ? 'API Client' : parts.join(' · ');
+    final title = reqName.isEmpty
+        ? 'Mars — API Client'
+        : 'Mars — $reqName';
+    unawaited(WindowChrome.setWindowMeta(title: title, subtitle: subtitle));
   }
 
   List<EnvironmentDto> _collectEnvironments(List<CollectionDto> collections) {
@@ -228,6 +250,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       _response = null;
       _executeError = null;
     });
+    _syncWindowMeta();
   }
 
   void _selectHistoryEntry(ExecutionHistoryEntry entry) {
@@ -239,6 +262,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       _response = entry.response;
       _executeError = entry.error;
     });
+    _syncWindowMeta();
   }
 
   void _clearHistory() {
@@ -293,6 +317,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       _response = null;
       _executeError = null;
     });
+    _syncWindowMeta();
   }
 
   void _updateDraft(RequestDraft Function(RequestDraft) update) {
@@ -874,8 +899,10 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                   selectedHistoryId: _selectedHistoryId,
                   isLoading: _isLoadingWorkspace,
                   errorMessage: _workspaceError,
-                  onEnvironmentChanged: (env) =>
-                      setState(() => _selectedEnvironment = env),
+                  onEnvironmentChanged: (env) {
+                    setState(() => _selectedEnvironment = env);
+                    _syncWindowMeta();
+                  },
                   onEditEnvironment: _openEnvironmentEditor,
                   onReload: () => _loadWorkspace(reload: true),
                   onSelectRequest: _selectRequest,
@@ -1061,33 +1088,9 @@ class _AppUtilityRail extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           children: [
-            Tooltip(
-              message: 'Mars',
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: clay.royalBlue,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: clay.royalBlue.withValues(alpha: 0.34),
-                      offset: const Offset(0, 2),
-                      blurRadius: 7,
-                    ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: const Text(
-                  'M',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
+            const Tooltip(
+              message: 'Mars — API Client',
+              child: MarsLogo(size: 36),
             ),
             const Spacer(),
             if (toggleLang != null)

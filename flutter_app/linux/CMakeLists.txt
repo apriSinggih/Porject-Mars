@@ -7,7 +7,7 @@ project(runner LANGUAGES CXX)
 set(BINARY_NAME "mars_flutter_app")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
-set(APPLICATION_ID "com.example.mars_flutter_app")
+set(APPLICATION_ID "io.github.aprisinggih.mars")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -133,6 +133,27 @@ set(MARS_ENGINE_BINARY "${MARS_REPO_ROOT}/go_engine/bin/mars_engine")
 if(EXISTS "${MARS_ENGINE_BINARY}")
   install(PROGRAMS "${MARS_ENGINE_BINARY}"
     DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/engine"
+    COMPONENT Runtime)
+endif()
+
+set(MARS_ICON_PNG "${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/mars_icon.png")
+if(EXISTS "${MARS_ICON_PNG}")
+  install(FILES "${MARS_ICON_PNG}"
+    DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/icons"
+    COMPONENT Runtime)
+endif()
+
+set(MARS_ICON_SVG "${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/mars_icon.svg")
+if(EXISTS "${MARS_ICON_SVG}")
+  install(FILES "${MARS_ICON_SVG}"
+    DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/icons"
+    COMPONENT Runtime)
+endif()
+
+set(MARS_DESKTOP_FILE "${CMAKE_CURRENT_SOURCE_DIR}/io.github.aprisinggih.mars.desktop")
+if(EXISTS "${MARS_DESKTOP_FILE}")
+  install(FILES "${MARS_DESKTOP_FILE}"
+    DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/applications"
     COMPONENT Runtime)
 endif()
 

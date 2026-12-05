@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mars_flutter_app/core/engine_client.dart';
 import 'package:mars_flutter_app/features/workspace/workbench_screen.dart';
 import 'package:mars_flutter_app/shared/models/api_models.dart';
 import 'package:mars_flutter_app/shared/theme/app_theme.dart';
+import 'package:mars_flutter_app/shared/widgets/mars_logo.dart';
 
 class _FakeEngineClient extends EngineClient {
   _FakeEngineClient() : super(port: 8080, sessionToken: 'widget-token');
@@ -1177,5 +1179,47 @@ void main() {
     expect(find.text('Login'), findsOneWidget);
     expect(find.text('users'), findsOneWidget);
     expect(find.text('Get User'), findsOneWidget);
+  });
+
+  testWidgets('renders MarsLogo in light/dark themes and syncs window meta', (
+    tester,
+  ) async {
+    const channel = MethodChannel('mars/window');
+    final recordedCalls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      recordedCalls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final client = _FakeEngineClient();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: WorkbenchScreen(client: client),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MarsLogo), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Get User'));
+    await tester.pumpAndSettle();
+
+    final metaCalls = recordedCalls
+        .where((call) => call.method == 'setWindowMeta')
+        .toList();
+    expect(metaCalls, isNotEmpty);
+    final lastArgs = Map<Object?, Object?>.from(metaCalls.last.arguments as Map);
+    expect(lastArgs['title'], 'Mars — Get User');
+    expect(lastArgs['subtitle'], 'Get User · local');
   });
 }
