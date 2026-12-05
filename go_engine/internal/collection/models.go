@@ -29,9 +29,19 @@ type Environment struct {
 	Variables     map[string]string `yaml:"variables,omitempty"`
 }
 
+// WorkspaceCollection represents one collection (root or collections/<id>) and its folder/request inventory.
+type WorkspaceCollection struct {
+	ID         string
+	Collection Collection
+	Folders    []string
+	Requests   []WorkspaceRequest
+}
+
 // Workspace is the collection configuration and all request definitions in a workspace.
 type Workspace struct {
+	HasCollection    bool
 	Collection       Collection
+	Collections      []WorkspaceCollection
 	Environments     map[string]Environment
 	EnvironmentFiles map[string]string
 	Requests         []WorkspaceRequest

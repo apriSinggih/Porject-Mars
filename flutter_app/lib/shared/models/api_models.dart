@@ -581,6 +581,7 @@ class WorkspaceDto {
 
 class CollectionDto {
   const CollectionDto({
+    this.id = '',
     required this.name,
     required this.description,
     required this.schemaVersion,
@@ -588,6 +589,7 @@ class CollectionDto {
     required this.environments,
   });
 
+  final String id;
   final String name;
   final String description;
   final String schemaVersion;
@@ -595,6 +597,7 @@ class CollectionDto {
   final List<EnvironmentDto> environments;
 
   factory CollectionDto.fromJson(JsonMap json) => CollectionDto(
+    id: json['id'] as String? ?? '',
     name: json['name'] as String? ?? '',
     description: json['description'] as String? ?? '',
     schemaVersion: json['schema_version'] as String? ?? '',
@@ -603,6 +606,7 @@ class CollectionDto {
   );
 
   JsonMap toJson() => {
+    if (id.isNotEmpty) 'id': id,
     'name': name,
     if (description.isNotEmpty) 'description': description,
     if (schemaVersion.isNotEmpty) 'schema_version': schemaVersion,
@@ -613,6 +617,7 @@ class CollectionDto {
   @override
   bool operator ==(Object other) =>
       other is CollectionDto &&
+      other.id == id &&
       other.name == name &&
       other.description == description &&
       other.schemaVersion == schemaVersion &&
@@ -621,6 +626,7 @@ class CollectionDto {
 
   @override
   int get hashCode => Object.hash(
+    id,
     name,
     description,
     schemaVersion,
@@ -748,12 +754,22 @@ class WorkspaceNodeDto {
 }
 
 class SaveRequestPayloadDto {
-  const SaveRequestPayloadDto({this.path, required this.request});
+  const SaveRequestPayloadDto({
+    this.collectionId,
+    this.folderPath,
+    this.path,
+    required this.request,
+  });
 
+  final String? collectionId;
+  final String? folderPath;
   final String? path;
   final RequestDto request;
 
   JsonMap toJson() => {
+    if (collectionId != null && collectionId!.isNotEmpty)
+      'collection_id': collectionId,
+    if (folderPath != null && folderPath!.isNotEmpty) 'folder_path': folderPath,
     if (path != null && path!.isNotEmpty) 'path': path,
     'request': request.toJson(),
   };
@@ -767,6 +783,162 @@ class SaveRequestResponseDto {
 
   factory SaveRequestResponseDto.fromJson(JsonMap json) =>
       SaveRequestResponseDto(
+        path: json['path'] as String? ?? '',
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class DeleteRequestResponseDto {
+  const DeleteRequestResponseDto({required this.path, required this.workspace});
+
+  final String path;
+  final WorkspaceDto workspace;
+
+  factory DeleteRequestResponseDto.fromJson(JsonMap json) =>
+      DeleteRequestResponseDto(
+        path: json['path'] as String? ?? '',
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class CreateCollectionResponseDto {
+  const CreateCollectionResponseDto({
+    required this.collectionId,
+    required this.workspace,
+  });
+
+  final String collectionId;
+  final WorkspaceDto workspace;
+
+  factory CreateCollectionResponseDto.fromJson(JsonMap json) =>
+      CreateCollectionResponseDto(
+        collectionId: json['collection_id'] as String? ?? '',
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class SaveCollectionPayloadDto {
+  const SaveCollectionPayloadDto({
+    this.id = '',
+    required this.name,
+    this.description = '',
+    this.schemaVersion = '1',
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String schemaVersion;
+
+  JsonMap toJson() => {
+    if (id.isNotEmpty) 'id': id,
+    'name': name,
+    if (description.isNotEmpty) 'description': description,
+    if (schemaVersion.isNotEmpty) 'schema_version': schemaVersion,
+  };
+}
+
+class SaveCollectionResponseDto {
+  const SaveCollectionResponseDto({required this.workspace});
+
+  final WorkspaceDto workspace;
+
+  factory SaveCollectionResponseDto.fromJson(JsonMap json) =>
+      SaveCollectionResponseDto(
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class DeleteCollectionResponseDto {
+  const DeleteCollectionResponseDto({required this.workspace});
+
+  final WorkspaceDto workspace;
+
+  factory DeleteCollectionResponseDto.fromJson(JsonMap json) =>
+      DeleteCollectionResponseDto(
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class CreateFolderPayloadDto {
+  const CreateFolderPayloadDto({
+    this.collectionId = '',
+    this.parentPath,
+    required this.name,
+  });
+
+  final String collectionId;
+  final String? parentPath;
+  final String name;
+
+  JsonMap toJson() => {
+    if (collectionId.isNotEmpty) 'collection_id': collectionId,
+    if (parentPath != null && parentPath!.isNotEmpty) 'parent_path': parentPath,
+    'name': name,
+  };
+}
+
+class CreateFolderResponseDto {
+  const CreateFolderResponseDto({
+    required this.path,
+    required this.workspace,
+  });
+
+  final String path;
+  final WorkspaceDto workspace;
+
+  factory CreateFolderResponseDto.fromJson(JsonMap json) =>
+      CreateFolderResponseDto(
+        path: json['path'] as String? ?? '',
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class RenameFolderPayloadDto {
+  const RenameFolderPayloadDto({
+    required this.path,
+    required this.newName,
+  });
+
+  final String path;
+  final String newName;
+
+  JsonMap toJson() => {
+    'path': path,
+    'new_name': newName,
+  };
+}
+
+class RenameFolderResponseDto {
+  const RenameFolderResponseDto({
+    required this.oldPath,
+    required this.path,
+    required this.workspace,
+  });
+
+  final String oldPath;
+  final String path;
+  final WorkspaceDto workspace;
+
+  factory RenameFolderResponseDto.fromJson(JsonMap json) =>
+      RenameFolderResponseDto(
+        oldPath: json['old_path'] as String? ?? '',
+        path: json['path'] as String? ?? '',
+        workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
+      );
+}
+
+class DeleteFolderResponseDto {
+  const DeleteFolderResponseDto({
+    required this.path,
+    required this.workspace,
+  });
+
+  final String path;
+  final WorkspaceDto workspace;
+
+  factory DeleteFolderResponseDto.fromJson(JsonMap json) =>
+      DeleteFolderResponseDto(
         path: json['path'] as String? ?? '',
         workspace: WorkspaceDto.fromJson(_asJsonMap(json['workspace'])),
       );

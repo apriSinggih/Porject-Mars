@@ -300,6 +300,179 @@ func TestSaveRequestAndEnvironmentEndpoints(t *testing.T) {
 	}
 }
 
+func TestCollectionAndRequestDeleteEndpoints(t *testing.T) {
+	workspacePath := createWorkspace(t, "http://example.test")
+	server := NewServer(0, workspacePath, testSessionToken)
+
+	// Unauthenticated collection save & delete must be rejected.
+	if res := serveWithToken(t, server, http.MethodPut, "/api/collection", SaveCollectionPayload{Name: "X"}, ""); res.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated PUT /api/collection status = %d, want 401", res.Code)
+	}
+	if res := serveWithToken(t, server, http.MethodDelete, "/api/requests?path=requests/users/get.yaml", nil, ""); res.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated DELETE /api/requests status = %d, want 401", res.Code)
+	}
+
+	// Update / rename collection via PUT /api/collection.
+	updateCol := serve(t, server, http.MethodPut, "/api/collection", SaveCollectionPayload{
+		Name:        "Renamed Collection",
+		Description: "Updated API notes",
+	})
+	if updateCol.Code != http.StatusOK {
+		t.Fatalf("PUT /api/collection status = %d: %s", updateCol.Code, updateCol.Body)
+	}
+	var saveColResp APIResponse[SaveCollectionResponse]
+	if err := json.Unmarshal(updateCol.Body.Bytes(), &saveColResp); err != nil {
+		t.Fatalf("decode save collection response: %v", err)
+	}
+	if len(saveColResp.Data.Workspace.Collections) != 1 ||
+		saveColResp.Data.Workspace.Collections[0].Name != "Renamed Collection" ||
+		saveColResp.Data.Workspace.Collections[0].Description != "Updated API notes" {
+		t.Fatalf("unexpected collection after PUT: %+v", saveColResp.Data.Workspace.Collections)
+	}
+
+	// Path traversal on DELETE /api/requests must return 400.
+	traversalDel := serve(t, server, http.MethodDelete, "/api/requests?path=requests/../../collection.yaml", nil)
+	if traversalDel.Code != http.StatusBadRequest {
+		t.Fatalf("traversal DELETE /api/requests status = %d, want 400", traversalDel.Code)
+	}
+
+	// Missing request must return 404.
+	missingDel := serve(t, server, http.MethodDelete, "/api/requests?path=requests/users/missing.yaml", nil)
+	if missingDel.Code != http.StatusNotFound {
+		t.Fatalf("missing DELETE /api/requests status = %d, want 404", missingDel.Code)
+	}
+
+	// Valid DELETE /api/requests removes request from workspace tree.
+	delReq := serve(t, server, http.MethodDelete, "/api/requests?path=requests/users/get.yaml", nil)
+	if delReq.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/requests status = %d: %s", delReq.Code, delReq.Body)
+	}
+	var delReqResp APIResponse[DeleteRequestResponse]
+	if err := json.Unmarshal(delReq.Body.Bytes(), &delReqResp); err != nil {
+		t.Fatalf("decode delete request response: %v", err)
+	}
+	if len(delReqResp.Data.Workspace.Collections[0].RequestTree) != 1 ||
+		len(delReqResp.Data.Workspace.Collections[0].RequestTree[0].Children) != 0 {
+		t.Fatalf("expected empty users folder after deleting request, got %+v", delReqResp.Data.Workspace.Collections[0].RequestTree)
+	}
+
+	// DELETE /api/collection removes collection & requests cleanly.
+	delCol := serve(t, server, http.MethodDelete, "/api/collection", nil)
+	if delCol.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/collection status = %d: %s", delCol.Code, delCol.Body)
+	}
+	wsAfter := serve(t, server, http.MethodGet, "/api/workspace", nil)
+	if wsAfter.Code != http.StatusOK {
+		t.Fatalf("GET /api/workspace after collection delete status = %d: %s", wsAfter.Code, wsAfter.Body)
+	}
+	var wsResp APIResponse[WorkspaceDTO]
+	if err := json.Unmarshal(wsAfter.Body.Bytes(), &wsResp); err != nil {
+		t.Fatalf("decode workspace after delete: %v", err)
+	}
+	if len(wsResp.Data.Collections) != 0 {
+		t.Fatalf("expected 0 collections after delete, got %+v", wsResp.Data.Collections)
+	}
+}
+
+func TestMultiCollectionFolderAndRequestCRUD(t *testing.T) {
+	workspacePath := createWorkspace(t, "http://example.test")
+	server := NewServer(0, workspacePath, testSessionToken)
+
+	// 1. Create a second collection via POST /api/collections.
+	createCol := serve(t, server, http.MethodPost, "/api/collections", CreateCollectionPayload{
+		Name:        "Payments Service",
+		Description: "Stripe & billing endpoints",
+	})
+	if createCol.Code != http.StatusOK {
+		t.Fatalf("POST /api/collections status = %d: %s", createCol.Code, createCol.Body)
+	}
+	var createColResp APIResponse[CreateCollectionResponse]
+	if err := json.Unmarshal(createCol.Body.Bytes(), &createColResp); err != nil {
+		t.Fatalf("decode create collection response: %v", err)
+	}
+	subColID := createColResp.Data.CollectionID
+	if subColID != "payments-service" || len(createColResp.Data.Workspace.Collections) != 2 {
+		t.Fatalf("create collection resp = %+v", createColResp.Data)
+	}
+
+	// 2. Rename / edit second collection via PUT /api/collection with id.
+	editSubCol := serve(t, server, http.MethodPut, "/api/collection", SaveCollectionPayload{
+		ID:          subColID,
+		Name:        "Billing Core",
+		Description: "Updated billing desc",
+	})
+	if editSubCol.Code != http.StatusOK {
+		t.Fatalf("PUT /api/collection with id status = %d: %s", editSubCol.Code, editSubCol.Body)
+	}
+
+	// 3. Create folder inside second collection.
+	createFolder := serve(t, server, http.MethodPost, "/api/folders", CreateFolderPayload{
+		CollectionID: subColID,
+		Name:         "invoices",
+	})
+	if createFolder.Code != http.StatusOK {
+		t.Fatalf("POST /api/folders status = %d: %s", createFolder.Code, createFolder.Body)
+	}
+	var createFolderResp APIResponse[CreateFolderResponse]
+	if err := json.Unmarshal(createFolder.Body.Bytes(), &createFolderResp); err != nil {
+		t.Fatalf("decode create folder resp: %v", err)
+	}
+	folderPath := createFolderResp.Data.Path
+	if folderPath != "collections/payments-service/requests/invoices" {
+		t.Fatalf("folderPath = %q", folderPath)
+	}
+
+	// 4. Save a new request directly inside that folder via collection_id & folder_path.
+	createReq := serve(t, server, http.MethodPut, "/api/requests", SaveRequestPayload{
+		CollectionID: subColID,
+		FolderPath:   folderPath,
+		Request: RequestDTO{
+			Name:   "Create Invoice",
+			Method: "POST",
+			URL:    "{{BASE_URL}}/invoices",
+		},
+	})
+	if createReq.Code != http.StatusOK {
+		t.Fatalf("PUT /api/requests in folder status = %d: %s", createReq.Code, createReq.Body)
+	}
+
+	// 5. Rename folder via PUT /api/folders.
+	renameFolder := serve(t, server, http.MethodPut, "/api/folders", RenameFolderPayload{
+		Path:    folderPath,
+		NewName: "ledger",
+	})
+	if renameFolder.Code != http.StatusOK {
+		t.Fatalf("PUT /api/folders status = %d: %s", renameFolder.Code, renameFolder.Body)
+	}
+	var renameFolderResp APIResponse[RenameFolderResponse]
+	if err := json.Unmarshal(renameFolder.Body.Bytes(), &renameFolderResp); err != nil {
+		t.Fatalf("decode rename folder resp: %v", err)
+	}
+	newFolderPath := renameFolderResp.Data.Path
+	if newFolderPath != "collections/payments-service/requests/ledger" {
+		t.Fatalf("renamed folderPath = %q", newFolderPath)
+	}
+
+	// 6. Delete folder via DELETE /api/folders?path=...
+	delFolder := serve(t, server, http.MethodDelete, "/api/folders?path="+newFolderPath, nil)
+	if delFolder.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/folders status = %d: %s", delFolder.Code, delFolder.Body)
+	}
+
+	// 7. Delete second collection via DELETE /api/collection?id=...
+	delSubCol := serve(t, server, http.MethodDelete, "/api/collection?id="+subColID, nil)
+	if delSubCol.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/collection?id status = %d: %s", delSubCol.Code, delSubCol.Body)
+	}
+	var delSubColResp APIResponse[DeleteCollectionResponse]
+	if err := json.Unmarshal(delSubCol.Body.Bytes(), &delSubColResp); err != nil {
+		t.Fatalf("decode delete sub-collection resp: %v", err)
+	}
+	if len(delSubColResp.Data.Workspace.Collections) != 1 {
+		t.Fatalf("expected 1 remaining collection, got %d", len(delSubColResp.Data.Workspace.Collections))
+	}
+}
+
 func TestExecuteClassifiesNetworkAndTargetHTTPErrorsSeparately(t *testing.T) {
 	// Target server returning HTTP 404 and 500 must come back as normal HTTP responses (success=true).
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

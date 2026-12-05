@@ -447,4 +447,235 @@ void main() {
       'http://127.0.0.1:9090',
     );
   });
+
+  test(
+    'saveCollection, deleteCollection, and deleteRequest send bearer token and decode workspace',
+    () async {
+      String? lastMethod;
+      String? lastPath;
+      String? lastQueryPath;
+      String? lastAuth;
+      JsonMap? lastBody;
+
+      customHandler = (request) async {
+        lastMethod = request.method;
+        lastPath = request.uri.path;
+        lastQueryPath = request.uri.queryParameters['path'];
+        lastAuth = request.headers.value(HttpHeaders.authorizationHeader);
+        final bodyText = await utf8.decoder.bind(request).join();
+        lastBody = bodyText.trim().isEmpty
+            ? null
+            : jsonDecode(bodyText) as JsonMap;
+
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api/collection' && request.method == 'PUT') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'workspace': {
+                  'collections': [
+                    {
+                      'name': 'Renamed Collection',
+                      'description': 'Updated desc',
+                      'request_tree': [],
+                      'environments': [],
+                    },
+                  ],
+                },
+              },
+            }),
+          );
+        } else if (request.uri.path == '/api/collection' &&
+            request.method == 'DELETE') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'workspace': {'collections': []},
+              },
+            }),
+          );
+        } else if (request.uri.path == '/api/requests' &&
+            request.method == 'DELETE') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'path': lastQueryPath,
+                'workspace': {'collections': []},
+              },
+            }),
+          );
+        }
+        await request.response.close();
+      };
+
+      final savedCol = await client.saveCollection(
+        const SaveCollectionPayloadDto(
+          name: 'Renamed Collection',
+          description: 'Updated desc',
+        ),
+      );
+      expect(lastMethod, 'PUT');
+      expect(lastPath, '/api/collection');
+      expect(lastAuth, 'Bearer test-token');
+      expect(lastBody?['name'], 'Renamed Collection');
+      expect(
+        savedCol.data?.workspace.collections.single.name,
+        'Renamed Collection',
+      );
+
+      final deletedReq = await client.deleteRequest(
+        'requests/users/get-user.yaml',
+      );
+      expect(lastMethod, 'DELETE');
+      expect(lastPath, '/api/requests');
+      expect(lastQueryPath, 'requests/users/get-user.yaml');
+      expect(lastAuth, 'Bearer test-token');
+      expect(deletedReq.data?.path, 'requests/users/get-user.yaml');
+
+      final deletedCol = await client.deleteCollection();
+      expect(lastMethod, 'DELETE');
+      expect(lastPath, '/api/collection');
+      expect(lastAuth, 'Bearer test-token');
+      expect(deletedCol.data?.workspace.collections, isEmpty);
+    },
+  );
+
+  test(
+    'createCollection, deleteCollection(id), createFolder, renameFolder, and deleteFolder work with bearer auth',
+    () async {
+      String? lastMethod;
+      String? lastPath;
+      String? lastQueryId;
+      String? lastQueryPath;
+      String? lastAuth;
+      JsonMap? lastBody;
+
+      customHandler = (request) async {
+        lastMethod = request.method;
+        lastPath = request.uri.path;
+        lastQueryId = request.uri.queryParameters['id'];
+        lastQueryPath = request.uri.queryParameters['path'];
+        lastAuth = request.headers.value(HttpHeaders.authorizationHeader);
+        final bodyText = await utf8.decoder.bind(request).join();
+        lastBody = bodyText.trim().isEmpty
+            ? null
+            : jsonDecode(bodyText) as JsonMap;
+
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api/collections' &&
+            request.method == 'POST') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'collection_id': 'billing-api',
+                'workspace': {'collections': []},
+              },
+            }),
+          );
+        } else if (request.uri.path == '/api/folders' &&
+            request.method == 'POST') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'path': 'collections/billing-api/requests/invoices',
+                'workspace': {'collections': []},
+              },
+            }),
+          );
+        } else if (request.uri.path == '/api/folders' &&
+            request.method == 'PUT') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'old_path': 'collections/billing-api/requests/invoices',
+                'path': 'collections/billing-api/requests/charges',
+                'workspace': {'collections': []},
+              },
+            }),
+          );
+        } else if (request.uri.path == '/api/folders' &&
+            request.method == 'DELETE') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'path': lastQueryPath,
+                'workspace': {'collections': []},
+              },
+            }),
+          );
+        } else if (request.uri.path == '/api/collection' &&
+            request.method == 'DELETE') {
+          request.response.write(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'workspace': {'collections': []},
+              },
+            }),
+          );
+        }
+        await request.response.close();
+      };
+
+      final createdCol = await client.createCollection(
+        const SaveCollectionPayloadDto(name: 'Billing API'),
+      );
+      expect(lastMethod, 'POST');
+      expect(lastPath, '/api/collections');
+      expect(lastAuth, 'Bearer test-token');
+      expect(createdCol.data?.collectionId, 'billing-api');
+
+      final createdFolder = await client.createFolder(
+        const CreateFolderPayloadDto(
+          collectionId: 'billing-api',
+          name: 'invoices',
+        ),
+      );
+      expect(lastMethod, 'POST');
+      expect(lastPath, '/api/folders');
+      expect(lastBody?['collection_id'], 'billing-api');
+      expect(
+        createdFolder.data?.path,
+        'collections/billing-api/requests/invoices',
+      );
+
+      final renamedFolder = await client.renameFolder(
+        const RenameFolderPayloadDto(
+          path: 'collections/billing-api/requests/invoices',
+          newName: 'charges',
+        ),
+      );
+      expect(lastMethod, 'PUT');
+      expect(lastPath, '/api/folders');
+      expect(
+        renamedFolder.data?.path,
+        'collections/billing-api/requests/charges',
+      );
+
+      final deletedFolder = await client.deleteFolder(
+        'collections/billing-api/requests/charges',
+      );
+      expect(lastMethod, 'DELETE');
+      expect(lastPath, '/api/folders');
+      expect(lastQueryPath, 'collections/billing-api/requests/charges');
+      expect(
+        deletedFolder.data?.path,
+        'collections/billing-api/requests/charges',
+      );
+
+      await client.deleteCollection(id: 'billing-api');
+      expect(lastMethod, 'DELETE');
+      expect(lastPath, '/api/collection');
+      expect(lastQueryId, 'billing-api');
+    },
+  );
 }

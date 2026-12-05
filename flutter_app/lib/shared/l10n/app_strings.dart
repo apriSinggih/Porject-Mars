@@ -128,6 +128,46 @@ class AppStrings {
     required this.cancelButton,
     required this.saveYamlButton,
     required this.workspaceReloadedMessage,
+    required this.editAction,
+    required this.renameAction,
+    required this.deleteAction,
+    required this.createCollectionButton,
+    required this.newCollectionTitle,
+    required this.editCollectionTitle,
+    required this.renameCollectionTitle,
+    required this.collectionNameLabel,
+    required this.collectionDescriptionLabel,
+    required this.collectionNameRequired,
+    required this.deleteCollectionTitle,
+    required this.deleteCollectionConfirm,
+    required this.renameRequestTitle,
+    required this.requestNameLabel,
+    required this.requestNameRequired,
+    required this.deleteRequestTitle,
+    required this.deleteRequestConfirm,
+    required this.collectionSavedMessage,
+    required this.collectionDeletedMessage,
+    required this.requestRenamedMessage,
+    required this.requestDeletedMessage,
+    required this.moreActionsTooltip,
+    required this.renameRequestTooltip,
+    required this.addCollectionTooltip,
+    required this.addFolderAction,
+    required this.addRequestAction,
+    required this.newFolderTitle,
+    required this.renameFolderTitle,
+    required this.folderNameLabel,
+    required this.folderNameRequired,
+    required this.deleteFolderTitle,
+    required this.deleteFolderConfirm,
+    required this.newRequestDialogTitle,
+    required this.requestUrlLabel,
+    required this.requestUrlRequired,
+    required this.collectionCreatedMessage,
+    required this.folderCreatedMessage,
+    required this.folderRenamedMessage,
+    required this.folderDeletedMessage,
+    required this.requestCreatedMessage,
   });
 
   final String languageCode;
@@ -215,6 +255,46 @@ class AppStrings {
   final String cancelButton;
   final String saveYamlButton;
   final String workspaceReloadedMessage;
+  final String editAction;
+  final String renameAction;
+  final String deleteAction;
+  final String createCollectionButton;
+  final String newCollectionTitle;
+  final String editCollectionTitle;
+  final String renameCollectionTitle;
+  final String collectionNameLabel;
+  final String collectionDescriptionLabel;
+  final String collectionNameRequired;
+  final String deleteCollectionTitle;
+  final String deleteCollectionConfirm;
+  final String renameRequestTitle;
+  final String requestNameLabel;
+  final String requestNameRequired;
+  final String deleteRequestTitle;
+  final String deleteRequestConfirm;
+  final String collectionSavedMessage;
+  final String collectionDeletedMessage;
+  final String requestRenamedMessage;
+  final String requestDeletedMessage;
+  final String moreActionsTooltip;
+  final String renameRequestTooltip;
+  final String addCollectionTooltip;
+  final String addFolderAction;
+  final String addRequestAction;
+  final String newFolderTitle;
+  final String renameFolderTitle;
+  final String folderNameLabel;
+  final String folderNameRequired;
+  final String deleteFolderTitle;
+  final String deleteFolderConfirm;
+  final String newRequestDialogTitle;
+  final String requestUrlLabel;
+  final String requestUrlRequired;
+  final String collectionCreatedMessage;
+  final String folderCreatedMessage;
+  final String folderRenamedMessage;
+  final String folderDeletedMessage;
+  final String requestCreatedMessage;
 
   static AppStrings of(AppLanguage language) =>
       language == AppLanguage.id ? id : en;
@@ -312,6 +392,49 @@ class AppStrings {
     cancelButton: 'Cancel',
     saveYamlButton: 'Save YAML',
     workspaceReloadedMessage: 'Workspace reloaded from disk',
+    editAction: 'Edit',
+    renameAction: 'Rename',
+    deleteAction: 'Delete',
+    createCollectionButton: 'Create Collection',
+    newCollectionTitle: 'New Collection',
+    editCollectionTitle: 'Edit Collection',
+    renameCollectionTitle: 'Rename Collection',
+    collectionNameLabel: 'Collection Name',
+    collectionDescriptionLabel: 'Description (optional)',
+    collectionNameRequired: 'Collection name is required.',
+    deleteCollectionTitle: 'Delete Collection',
+    deleteCollectionConfirm:
+        'Delete this collection and all saved requests inside it? Environments will be kept.',
+    renameRequestTitle: 'Rename Request',
+    requestNameLabel: 'Request Name',
+    requestNameRequired: 'Request name is required.',
+    deleteRequestTitle: 'Delete Request',
+    deleteRequestConfirm:
+        'Permanently delete this saved request file from disk?',
+    collectionSavedMessage: 'Collection updated',
+    collectionDeletedMessage: 'Collection deleted',
+    requestRenamedMessage: 'Request renamed',
+    requestDeletedMessage: 'Request deleted',
+    moreActionsTooltip: 'Actions',
+    renameRequestTooltip: 'Rename request',
+    addCollectionTooltip: 'New Collection',
+    addFolderAction: 'New Folder',
+    addRequestAction: 'New Request',
+    newFolderTitle: 'New Folder',
+    renameFolderTitle: 'Rename Folder',
+    folderNameLabel: 'Folder Name',
+    folderNameRequired: 'Folder name is required.',
+    deleteFolderTitle: 'Delete Folder',
+    deleteFolderConfirm:
+        'Permanently delete this folder and all requests inside it?',
+    newRequestDialogTitle: 'New Request',
+    requestUrlLabel: 'URL',
+    requestUrlRequired: 'Request URL is required.',
+    collectionCreatedMessage: 'Collection created',
+    folderCreatedMessage: 'Folder created',
+    folderRenamedMessage: 'Folder renamed',
+    folderDeletedMessage: 'Folder deleted',
+    requestCreatedMessage: 'Request created',
   );
 
   static const id = AppStrings(
@@ -406,5 +529,48 @@ class AppStrings {
     cancelButton: 'Batal',
     saveYamlButton: 'Simpan YAML',
     workspaceReloadedMessage: 'Workspace dimuat ulang dari disk',
+    editAction: 'Ubah',
+    renameAction: 'Ubah Nama',
+    deleteAction: 'Hapus',
+    createCollectionButton: 'Buat Koleksi',
+    newCollectionTitle: 'Koleksi Baru',
+    editCollectionTitle: 'Ubah Koleksi',
+    renameCollectionTitle: 'Ubah Nama Koleksi',
+    collectionNameLabel: 'Nama Koleksi',
+    collectionDescriptionLabel: 'Deskripsi (opsional)',
+    collectionNameRequired: 'Nama koleksi wajib diisi.',
+    deleteCollectionTitle: 'Hapus Koleksi',
+    deleteCollectionConfirm:
+        'Hapus koleksi ini beserta semua request tersimpan di dalamnya? Environment tetap disimpan.',
+    renameRequestTitle: 'Ubah Nama Request',
+    requestNameLabel: 'Nama Request',
+    requestNameRequired: 'Nama request wajib diisi.',
+    deleteRequestTitle: 'Hapus Request',
+    deleteRequestConfirm:
+        'Hapus file request tersimpan ini secara permanen dari disk?',
+    collectionSavedMessage: 'Koleksi diperbarui',
+    collectionDeletedMessage: 'Koleksi dihapus',
+    requestRenamedMessage: 'Nama request diubah',
+    requestDeletedMessage: 'Request dihapus',
+    moreActionsTooltip: 'Aksi',
+    renameRequestTooltip: 'Ubah nama request',
+    addCollectionTooltip: 'Koleksi Baru',
+    addFolderAction: 'Folder Baru',
+    addRequestAction: 'Request Baru',
+    newFolderTitle: 'Folder Baru',
+    renameFolderTitle: 'Ubah Nama Folder',
+    folderNameLabel: 'Nama Folder',
+    folderNameRequired: 'Nama folder wajib diisi.',
+    deleteFolderTitle: 'Hapus Folder',
+    deleteFolderConfirm:
+        'Hapus folder ini beserta semua request di dalamnya secara permanen?',
+    newRequestDialogTitle: 'Request Baru',
+    requestUrlLabel: 'URL',
+    requestUrlRequired: 'URL request wajib diisi.',
+    collectionCreatedMessage: 'Koleksi dibuat',
+    folderCreatedMessage: 'Folder dibuat',
+    folderRenamedMessage: 'Nama folder diubah',
+    folderDeletedMessage: 'Folder dihapus',
+    requestCreatedMessage: 'Request dibuat',
   );
 }

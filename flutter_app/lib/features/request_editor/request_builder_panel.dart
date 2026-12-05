@@ -20,6 +20,7 @@ class RequestBuilderPanel extends StatefulWidget {
     required this.onChanged,
     required this.onSend,
     required this.onSave,
+    this.onRename,
   });
 
   final RequestDraft draft;
@@ -30,6 +31,7 @@ class RequestBuilderPanel extends StatefulWidget {
   final ValueChanged<RequestDraft Function(RequestDraft)> onChanged;
   final VoidCallback onSend;
   final VoidCallback onSave;
+  final VoidCallback? onRename;
 
   @override
   State<RequestBuilderPanel> createState() => _RequestBuilderPanelState();
@@ -248,6 +250,26 @@ class _RequestBuilderPanelState extends State<RequestBuilderPanel>
                                   ),
                                 ),
                               ),
+                              if (widget.onRename != null) ...[
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  key: const Key('rename-request-header-button'),
+                                  tooltip: l10n.renameRequestTooltip,
+                                  onPressed:
+                                      widget.isSending ? null : widget.onRename,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 28,
+                                    height: 28,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  iconSize: 16,
+                                  icon: Icon(
+                                    Icons.drive_file_rename_outline,
+                                    size: 16,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                               if (draft.id != null && draft.id!.isNotEmpty) ...[
                                 const SizedBox(width: 8),
                                 Container(

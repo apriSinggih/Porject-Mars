@@ -170,6 +170,7 @@ type WorkspaceDTO struct {
 }
 
 type CollectionDTO struct {
+	ID            string             `json:"id,omitempty"`
 	Name          string             `json:"name"`
 	Description   string             `json:"description,omitempty"`
 	SchemaVersion string             `json:"schema_version,omitempty"`
@@ -185,12 +186,83 @@ type EnvironmentDTO struct {
 
 // SaveRequestPayload is the JSON body for PUT /api/requests.
 type SaveRequestPayload struct {
-	Path    string     `json:"path,omitempty"`
-	Request RequestDTO `json:"request"`
+	CollectionID string     `json:"collection_id,omitempty"`
+	FolderPath   string     `json:"folder_path,omitempty"`
+	Path         string     `json:"path,omitempty"`
+	Request      RequestDTO `json:"request"`
 }
 
 // SaveRequestResponse returns the saved request path and refreshed workspace tree.
 type SaveRequestResponse struct {
+	Path      string       `json:"path"`
+	Workspace WorkspaceDTO `json:"workspace"`
+}
+
+// DeleteRequestResponse returns the deleted request path and refreshed workspace tree.
+type DeleteRequestResponse struct {
+	Path      string       `json:"path"`
+	Workspace WorkspaceDTO `json:"workspace"`
+}
+
+// CreateCollectionPayload is the JSON body for POST /api/collections.
+type CreateCollectionPayload struct {
+	Name          string `json:"name"`
+	Description   string `json:"description,omitempty"`
+	SchemaVersion string `json:"schema_version,omitempty"`
+}
+
+// CreateCollectionResponse returns the created collection ID and refreshed workspace tree.
+type CreateCollectionResponse struct {
+	CollectionID string       `json:"collection_id"`
+	Workspace    WorkspaceDTO `json:"workspace"`
+}
+
+// SaveCollectionPayload is the JSON body for PUT /api/collection.
+type SaveCollectionPayload struct {
+	ID            string `json:"id,omitempty"`
+	Name          string `json:"name"`
+	Description   string `json:"description,omitempty"`
+	SchemaVersion string `json:"schema_version,omitempty"`
+}
+
+// SaveCollectionResponse returns the refreshed workspace tree after updating collection.yaml.
+type SaveCollectionResponse struct {
+	Workspace WorkspaceDTO `json:"workspace"`
+}
+
+// DeleteCollectionResponse returns the refreshed workspace tree after deleting the collection.
+type DeleteCollectionResponse struct {
+	Workspace WorkspaceDTO `json:"workspace"`
+}
+
+// CreateFolderPayload is the JSON body for POST /api/folders.
+type CreateFolderPayload struct {
+	CollectionID string `json:"collection_id,omitempty"`
+	ParentPath   string `json:"parent_path,omitempty"`
+	Name         string `json:"name"`
+}
+
+// CreateFolderResponse returns the created folder path and refreshed workspace tree.
+type CreateFolderResponse struct {
+	Path      string       `json:"path"`
+	Workspace WorkspaceDTO `json:"workspace"`
+}
+
+// RenameFolderPayload is the JSON body for PUT /api/folders.
+type RenameFolderPayload struct {
+	Path    string `json:"path"`
+	NewName string `json:"new_name"`
+}
+
+// RenameFolderResponse returns old/new paths and refreshed workspace tree.
+type RenameFolderResponse struct {
+	OldPath   string       `json:"old_path"`
+	Path      string       `json:"path"`
+	Workspace WorkspaceDTO `json:"workspace"`
+}
+
+// DeleteFolderResponse returns the deleted folder path and refreshed workspace tree.
+type DeleteFolderResponse struct {
 	Path      string       `json:"path"`
 	Workspace WorkspaceDTO `json:"workspace"`
 }

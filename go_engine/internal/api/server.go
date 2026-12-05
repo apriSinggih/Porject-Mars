@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"sort"
 	"strings"
@@ -53,7 +54,14 @@ func NewServer(port int, workspace, token string) *Server {
 	apiMux.HandleFunc("GET /api/workspace", s.handleWorkspace)
 	apiMux.HandleFunc("POST /api/execute", s.handleExecute)
 	apiMux.HandleFunc("POST /api/workspace/reload", s.handleWorkspaceReload)
+	apiMux.HandleFunc("POST /api/collections", s.handleCreateCollection)
+	apiMux.HandleFunc("PUT /api/collection", s.handleSaveCollection)
+	apiMux.HandleFunc("DELETE /api/collection", s.handleDeleteCollection)
+	apiMux.HandleFunc("POST /api/folders", s.handleCreateFolder)
+	apiMux.HandleFunc("PUT /api/folders", s.handleRenameFolder)
+	apiMux.HandleFunc("DELETE /api/folders", s.handleDeleteFolder)
 	apiMux.HandleFunc("PUT /api/requests", s.handleSaveRequest)
+	apiMux.HandleFunc("DELETE /api/requests", s.handleDeleteRequest)
 	apiMux.HandleFunc("GET /api/environments/{name}", s.handleGetEnvironment)
 	apiMux.HandleFunc("PUT /api/environments", s.handleSaveEnvironment)
 	mux.Handle("/api/", s.authenticate(apiMux))
@@ -186,7 +194,7 @@ func (s *Server) handleSaveRequest(w http.ResponseWriter, r *http.Request) {
 	s.workspaceMu.Lock()
 	defer s.workspaceMu.Unlock()
 
-	savedPath, err := collection.SaveRequest(s.workspace, payload.Path, spec)
+	savedPath, err := collection.SaveRequestAt(s.workspace, payload.CollectionID, payload.FolderPath, payload.Path, spec)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "save_request_failed", err.Error())
 		return
@@ -203,6 +211,292 @@ func (s *Server) handleSaveRequest(w http.ResponseWriter, r *http.Request) {
 		Success: true,
 		Data: &SaveRequestResponse{
 			Path:      savedPath,
+			Workspace: *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleCreateCollection(w http.ResponseWriter, r *http.Request) {
+	var payload CreateCollectionPayload
+	if err := decodeJSON(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	col := collection.Collection{
+		SchemaVersion: payload.SchemaVersion,
+		Name:          payload.Name,
+		Description:   payload.Description,
+	}
+	if err := collection.ValidateCollection(&col); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_collection", err.Error())
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	collectionID, err := collection.CreateCollection(s.workspace, col)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "create_collection_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[CreateCollectionResponse]{
+		Success: true,
+		Data: &CreateCollectionResponse{
+			CollectionID: collectionID,
+			Workspace:    *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleSaveCollection(w http.ResponseWriter, r *http.Request) {
+	var payload SaveCollectionPayload
+	if err := decodeJSON(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	col := collection.Collection{
+		SchemaVersion: payload.SchemaVersion,
+		Name:          payload.Name,
+		Description:   payload.Description,
+	}
+	if err := collection.ValidateCollection(&col); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_collection", err.Error())
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	if err := collection.SaveCollectionByID(s.workspace, payload.ID, collection.Collection{
+		SchemaVersion: payload.SchemaVersion,
+		Name:          payload.Name,
+		Description:   payload.Description,
+	}); err != nil {
+		writeError(w, http.StatusBadRequest, "save_collection_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[SaveCollectionResponse]{
+		Success: true,
+		Data: &SaveCollectionResponse{
+			Workspace: *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleDeleteCollection(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	if err := collection.DeleteCollectionByID(s.workspace, id); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, http.StatusNotFound, "collection_not_found", err.Error())
+			return
+		}
+		writeError(w, http.StatusBadRequest, "delete_collection_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[DeleteCollectionResponse]{
+		Success: true,
+		Data: &DeleteCollectionResponse{
+			Workspace: *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
+	var payload CreateFolderPayload
+	if err := decodeJSON(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	folderPath, err := collection.CreateFolder(s.workspace, payload.CollectionID, payload.ParentPath, payload.Name)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "create_folder_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[CreateFolderResponse]{
+		Success: true,
+		Data: &CreateFolderResponse{
+			Path:      folderPath,
+			Workspace: *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
+	var payload RenameFolderPayload
+	if err := decodeJSON(w, r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	newPath, err := collection.RenameFolder(s.workspace, payload.Path, payload.NewName)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, http.StatusNotFound, "folder_not_found", err.Error())
+			return
+		}
+		writeError(w, http.StatusBadRequest, "rename_folder_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[RenameFolderResponse]{
+		Success: true,
+		Data: &RenameFolderResponse{
+			OldPath:   payload.Path,
+			Path:      newPath,
+			Workspace: *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleDeleteFolder(w http.ResponseWriter, r *http.Request) {
+	folderPath := strings.TrimSpace(r.URL.Query().Get("path"))
+	if folderPath == "" {
+		writeError(w, http.StatusBadRequest, "invalid_folder_path", "folder path is required")
+		return
+	}
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	if err := collection.DeleteFolder(s.workspace, folderPath); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, http.StatusNotFound, "folder_not_found", err.Error())
+			return
+		}
+		writeError(w, http.StatusBadRequest, "delete_folder_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[DeleteFolderResponse]{
+		Success: true,
+		Data: &DeleteFolderResponse{
+			Path:      folderPath,
+			Workspace: *workspaceDTO(workspace),
+		},
+	})
+}
+
+func (s *Server) handleDeleteRequest(w http.ResponseWriter, r *http.Request) {
+	reqPath := strings.TrimSpace(r.URL.Query().Get("path"))
+	if reqPath == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request_path", "request path is required")
+		return
+	}
+
+	if strings.TrimSpace(s.workspace) == "" {
+		writeError(w, http.StatusServiceUnavailable, "workspace_unavailable", "workspace path is not configured")
+		return
+	}
+
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
+
+	if err := collection.DeleteRequest(s.workspace, reqPath); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, http.StatusNotFound, "request_not_found", err.Error())
+			return
+		}
+		writeError(w, http.StatusBadRequest, "delete_request_failed", err.Error())
+		return
+	}
+
+	workspace, err := s.loadWorkspace()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "workspace_reload_failed", err.Error())
+		return
+	}
+	s.loadedWorkspace = workspace
+
+	writeJSON(w, http.StatusOK, APIResponse[DeleteRequestResponse]{
+		Success: true,
+		Data: &DeleteRequestResponse{
+			Path:      reqPath,
 			Workspace: *workspaceDTO(workspace),
 		},
 	})
@@ -328,10 +622,11 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var spec collection.RequestSpec
+	defaults := workspace.Collection.Defaults
 	if payload.Request != nil {
 		spec = payload.Request.ToCollectionRequestSpec()
 	} else {
-		spec, err = findRequest(workspace, strings.TrimSpace(payload.RequestID))
+		spec, defaults, err = findRequestAndDefaults(workspace, strings.TrimSpace(payload.RequestID))
 		if err != nil {
 			writeError(w, http.StatusNotFound, "request_not_found", err.Error())
 			return
@@ -348,7 +643,7 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	prepared, variables, err := collection.PrepareRequest(workspace.Collection.Defaults, spec, environment)
+	prepared, variables, err := collection.PrepareRequest(defaults, spec, environment)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "request_preparation_failed", err.Error())
 		return
@@ -398,24 +693,35 @@ func (s *Server) loadWorkspace() (*collection.Workspace, error) {
 	return workspace, nil
 }
 
-func findRequest(workspace *collection.Workspace, id string) (collection.RequestSpec, error) {
+func findRequestAndDefaults(workspace *collection.Workspace, id string) (collection.RequestSpec, collection.CollectionDefaults, error) {
 	var found *collection.RequestSpec
-	for i := range workspace.Requests {
-		if workspace.Requests[i].ID != id {
-			continue
+	var foundDefaults collection.CollectionDefaults
+	for ci := range workspace.Collections {
+		col := &workspace.Collections[ci]
+		for ri := range col.Requests {
+			if col.Requests[ri].ID != id {
+				continue
+			}
+			if found != nil {
+				return collection.RequestSpec{}, collection.CollectionDefaults{}, fmt.Errorf("request id %q is ambiguous", id)
+			}
+			found = &col.Requests[ri].RequestSpec
+			foundDefaults = col.Collection.Defaults
 		}
-		if found != nil {
-			return collection.RequestSpec{}, fmt.Errorf("request id %q is ambiguous", id)
-		}
-		found = &workspace.Requests[i].RequestSpec
 	}
 	if found == nil {
-		return collection.RequestSpec{}, fmt.Errorf("request id %q was not found", id)
+		return collection.RequestSpec{}, collection.CollectionDefaults{}, fmt.Errorf("request id %q was not found", id)
 	}
-	return *found, nil
+	return *found, foundDefaults, nil
 }
 
 func workspaceDTO(workspace *collection.Workspace) *WorkspaceDTO {
+	if len(workspace.Collections) == 0 {
+		return &WorkspaceDTO{
+			Collections: []CollectionDTO{},
+		}
+	}
+
 	environments := make([]EnvironmentDTO, 0, len(workspace.Environments))
 	for _, environment := range workspace.Environments {
 		environments = append(environments, EnvironmentDTO{
@@ -427,14 +733,24 @@ func workspaceDTO(workspace *collection.Workspace) *WorkspaceDTO {
 		return environments[i].Name < environments[j].Name
 	})
 
-	return &WorkspaceDTO{
-		Collections: []CollectionDTO{{
-			Name:          workspace.Collection.Name,
-			Description:   workspace.Collection.Description,
-			SchemaVersion: workspace.Collection.SchemaVersion,
-			RequestTree:   requestTree(workspace.Requests),
+	collections := make([]CollectionDTO, 0, len(workspace.Collections))
+	for _, wc := range workspace.Collections {
+		prefix := "requests"
+		if wc.ID != "" {
+			prefix = path.Join("collections", wc.ID, "requests")
+		}
+		collections = append(collections, CollectionDTO{
+			ID:            wc.ID,
+			Name:          wc.Collection.Name,
+			Description:   wc.Collection.Description,
+			SchemaVersion: wc.Collection.SchemaVersion,
+			RequestTree:   requestTree(prefix, wc.Folders, wc.Requests),
 			Environments:  environments,
-		}},
+		})
+	}
+
+	return &WorkspaceDTO{
+		Collections: collections,
 	}
 }
 
@@ -443,30 +759,51 @@ type workspaceTreeNode struct {
 	children map[string]*workspaceTreeNode
 }
 
-func requestTree(requests []collection.WorkspaceRequest) []WorkspaceNodeDTO {
+func ensureFolderChain(root map[string]*workspaceTreeNode, requestsPrefix string, parts []string) map[string]*workspaceTreeNode {
+	nodes := root
+	folderPath := requestsPrefix
+	for _, folder := range parts {
+		if folder == "" {
+			continue
+		}
+		folderPath = path.Join(folderPath, folder)
+		key := "folder:" + folderPath
+		node := nodes[key]
+		if node == nil {
+			node = &workspaceTreeNode{
+				node:     WorkspaceNodeDTO{Type: "folder", Name: folder, Path: folderPath},
+				children: make(map[string]*workspaceTreeNode),
+			}
+			nodes[key] = node
+		}
+		nodes = node.children
+	}
+	return nodes
+}
+
+func requestTree(requestsPrefix string, folders []string, requests []collection.WorkspaceRequest) []WorkspaceNodeDTO {
 	root := make(map[string]*workspaceTreeNode)
+	prefixSlash := requestsPrefix + "/"
+
+	for _, folderRel := range folders {
+		if !strings.HasPrefix(folderRel, prefixSlash) {
+			continue
+		}
+		trimmed := strings.TrimPrefix(folderRel, prefixSlash)
+		ensureFolderChain(root, requestsPrefix, strings.Split(trimmed, "/"))
+	}
+
 	for _, request := range requests {
-		relativePath := strings.TrimPrefix(request.RelativePath, "requests/")
+		if !strings.HasPrefix(request.RelativePath, prefixSlash) {
+			continue
+		}
+		relativePath := strings.TrimPrefix(request.RelativePath, prefixSlash)
 		parts := strings.Split(relativePath, "/")
 		if len(parts) == 0 || parts[0] == "" {
 			continue
 		}
 
-		nodes := root
-		folderPath := "requests"
-		for _, folder := range parts[:len(parts)-1] {
-			folderPath = path.Join(folderPath, folder)
-			key := "folder:" + folderPath
-			node := nodes[key]
-			if node == nil {
-				node = &workspaceTreeNode{
-					node:     WorkspaceNodeDTO{Type: "folder", Name: folder, Path: folderPath},
-					children: make(map[string]*workspaceTreeNode),
-				}
-				nodes[key] = node
-			}
-			nodes = node.children
-		}
+		nodes := ensureFolderChain(root, requestsPrefix, parts[:len(parts)-1])
 
 		name := request.Name
 		if name == "" {

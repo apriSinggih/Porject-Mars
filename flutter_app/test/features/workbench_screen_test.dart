@@ -155,34 +155,86 @@ class _FakeEngineClient extends EngineClient {
     Duration? timeout,
   }) async {
     lastSaveRequestPayload = payload;
-    final savedPath = payload.path ?? 'requests/saved.yaml';
+    final colId = payload.collectionId ?? '';
+    final slug = (payload.request.name ?? payload.request.id ?? 'request')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-|-$'), '');
+    final basePrefix = colId.isEmpty
+        ? 'requests'
+        : 'collections/$colId/requests';
+    final savedPath = payload.path ??
+        (payload.folderPath != null && payload.folderPath!.isNotEmpty
+            ? '${payload.folderPath}/$slug.yaml'
+            : '$basePrefix/$slug.yaml');
+
+    final newNode = WorkspaceNodeDto(
+      type: 'request',
+      name: payload.request.name ?? 'Get User',
+      path: savedPath,
+      requestId: payload.request.id ?? slug,
+      method: payload.request.method,
+      request: payload.request,
+    );
+
+    bool updatedExisting = false;
+    List<WorkspaceNodeDto> upsertNode(List<WorkspaceNodeDto> nodes) {
+      final result = <WorkspaceNodeDto>[];
+      for (final node in nodes) {
+        if (node.isRequest && node.path == savedPath) {
+          updatedExisting = true;
+          result.add(newNode);
+        } else if (node.isFolder) {
+          var nextChildren = upsertNode(node.children);
+          if (!updatedExisting &&
+              payload.folderPath != null &&
+              node.path == payload.folderPath) {
+            updatedExisting = true;
+            nextChildren = [...nextChildren, newNode];
+          }
+          result.add(
+            WorkspaceNodeDto(
+              type: node.type,
+              name: node.name,
+              path: node.path,
+              children: nextChildren,
+            ),
+          );
+        } else {
+          result.add(node);
+        }
+      }
+      return result;
+    }
+
     _workspace = WorkspaceDto(
       collections: [
-        CollectionDto(
-          name: 'Sample API Collection',
-          description: 'Local sample endpoints',
-          schemaVersion: '1',
-          environments: _workspace.collections.first.environments,
-          requestTree: [
-            WorkspaceNodeDto(
-              type: 'folder',
-              name: 'users',
-              path: 'requests/users',
-              children: [
-                WorkspaceNodeDto(
-                  type: 'request',
-                  name: payload.request.name ?? 'Get User',
-                  path: savedPath,
-                  requestId: payload.request.id ?? 'get-user',
-                  method: payload.request.method,
-                  request: payload.request,
-                ),
-              ],
-            ),
-          ],
-        ),
+        for (final col in _workspace.collections)
+          if (col.id == colId ||
+              (payload.path != null &&
+                  (col.id.isEmpty
+                      ? payload.path!.startsWith('requests/')
+                      : payload.path!.startsWith('collections/${col.id}/'))))
+            () {
+              var nextTree = upsertNode(col.requestTree);
+              if (!updatedExisting &&
+                  (payload.folderPath == null || payload.folderPath!.isEmpty)) {
+                nextTree = [...nextTree, newNode];
+              }
+              return CollectionDto(
+                id: col.id,
+                name: col.name,
+                description: col.description,
+                schemaVersion: col.schemaVersion,
+                environments: col.environments,
+                requestTree: nextTree,
+              );
+            }()
+          else
+            col,
       ],
     );
+
     return ApiResponseDto(
       success: true,
       data: SaveRequestResponseDto(path: savedPath, workspace: _workspace),
@@ -222,6 +274,313 @@ class _FakeEngineClient extends EngineClient {
         ),
         workspace: _workspace,
       ),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<CreateCollectionResponseDto>> createCollection(
+    SaveCollectionPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final hasRoot = _workspace.collections.any((c) => c.id.isEmpty);
+    final colId = hasRoot
+        ? payload.name
+              .toLowerCase()
+              .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+              .replaceAll(RegExp(r'^-|-$'), '')
+        : '';
+    final envs = _workspace.collections.isNotEmpty
+        ? _workspace.collections.first.environments
+        : const [EnvironmentDto(name: 'local', schemaVersion: '1')];
+    _workspace = WorkspaceDto(
+      collections: [
+        ..._workspace.collections,
+        CollectionDto(
+          id: colId,
+          name: payload.name,
+          description: payload.description,
+          schemaVersion: payload.schemaVersion,
+          environments: envs,
+          requestTree: const [],
+        ),
+      ],
+    );
+    return ApiResponseDto(
+      success: true,
+      data: CreateCollectionResponseDto(
+        collectionId: colId,
+        workspace: _workspace,
+      ),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<SaveCollectionResponseDto>> saveCollection(
+    SaveCollectionPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    if (_workspace.collections.isEmpty) {
+      _workspace = WorkspaceDto(
+        collections: [
+          CollectionDto(
+            id: payload.id,
+            name: payload.name,
+            description: payload.description,
+            schemaVersion: payload.schemaVersion,
+            environments: const [EnvironmentDto(name: 'local', schemaVersion: '1')],
+            requestTree: const [],
+          ),
+        ],
+      );
+    } else {
+      _workspace = WorkspaceDto(
+        collections: [
+          for (final col in _workspace.collections)
+            if (col.id == payload.id)
+              CollectionDto(
+                id: col.id,
+                name: payload.name,
+                description: payload.description,
+                schemaVersion: payload.schemaVersion,
+                environments: col.environments,
+                requestTree: col.requestTree,
+              )
+            else
+              col,
+        ],
+      );
+    }
+    return ApiResponseDto(
+      success: true,
+      data: SaveCollectionResponseDto(workspace: _workspace),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<DeleteCollectionResponseDto>> deleteCollection({
+    String? id,
+    Duration? timeout,
+  }) async {
+    final targetId = id ?? '';
+    _workspace = WorkspaceDto(
+      collections: [
+        for (final col in _workspace.collections)
+          if (col.id != targetId) col,
+      ],
+    );
+    return ApiResponseDto(
+      success: true,
+      data: DeleteCollectionResponseDto(workspace: _workspace),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<CreateFolderResponseDto>> createFolder(
+    CreateFolderPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final folderPath =
+        payload.parentPath != null && payload.parentPath!.isNotEmpty
+        ? '${payload.parentPath}/${payload.name}'
+        : (payload.collectionId.isEmpty
+              ? 'requests/${payload.name}'
+              : 'collections/${payload.collectionId}/requests/${payload.name}');
+    final newFolder = WorkspaceNodeDto(
+      type: 'folder',
+      name: payload.name,
+      path: folderPath,
+    );
+
+    List<WorkspaceNodeDto> addToTree(List<WorkspaceNodeDto> nodes) {
+      if (payload.parentPath == null || payload.parentPath!.isEmpty) {
+        return [...nodes, newFolder];
+      }
+      return [
+        for (final node in nodes)
+          if (node.isFolder && node.path == payload.parentPath)
+            WorkspaceNodeDto(
+              type: node.type,
+              name: node.name,
+              path: node.path,
+              children: [...node.children, newFolder],
+            )
+          else if (node.isFolder)
+            WorkspaceNodeDto(
+              type: node.type,
+              name: node.name,
+              path: node.path,
+              children: addToTree(node.children),
+            )
+          else
+            node,
+      ];
+    }
+
+    _workspace = WorkspaceDto(
+      collections: [
+        for (final col in _workspace.collections)
+          if (col.id == payload.collectionId)
+            CollectionDto(
+              id: col.id,
+              name: col.name,
+              description: col.description,
+              schemaVersion: col.schemaVersion,
+              environments: col.environments,
+              requestTree: addToTree(col.requestTree),
+            )
+          else
+            col,
+      ],
+    );
+    return ApiResponseDto(
+      success: true,
+      data: CreateFolderResponseDto(path: folderPath, workspace: _workspace),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<RenameFolderResponseDto>> renameFolder(
+    RenameFolderPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final lastSlash = payload.path.lastIndexOf('/');
+    final newPath = '${payload.path.substring(0, lastSlash)}/${payload.newName}';
+
+    WorkspaceNodeDto remapPrefix(WorkspaceNodeDto node) {
+      final mappedPath = node.path.startsWith(payload.path)
+          ? '$newPath${node.path.substring(payload.path.length)}'
+          : node.path;
+      return WorkspaceNodeDto(
+        type: node.type,
+        name: node.path == payload.path ? payload.newName : node.name,
+        path: mappedPath,
+        requestId: node.requestId,
+        method: node.method,
+        request: node.request,
+        children: [for (final c in node.children) remapPrefix(c)],
+      );
+    }
+
+    List<WorkspaceNodeDto> renameInTree(List<WorkspaceNodeDto> nodes) => [
+      for (final node in nodes)
+        if (node.isFolder && node.path == payload.path)
+          remapPrefix(node)
+        else if (node.isFolder)
+          WorkspaceNodeDto(
+            type: node.type,
+            name: node.name,
+            path: node.path,
+            children: renameInTree(node.children),
+          )
+        else
+          node,
+    ];
+
+    _workspace = WorkspaceDto(
+      collections: [
+        for (final col in _workspace.collections)
+          CollectionDto(
+            id: col.id,
+            name: col.name,
+            description: col.description,
+            schemaVersion: col.schemaVersion,
+            environments: col.environments,
+            requestTree: renameInTree(col.requestTree),
+          ),
+      ],
+    );
+    return ApiResponseDto(
+      success: true,
+      data: RenameFolderResponseDto(
+        oldPath: payload.path,
+        path: newPath,
+        workspace: _workspace,
+      ),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<DeleteFolderResponseDto>> deleteFolder(
+    String path, {
+    Duration? timeout,
+  }) async {
+    List<WorkspaceNodeDto> removeFolder(List<WorkspaceNodeDto> nodes) => [
+      for (final node in nodes)
+        if (node.isFolder && node.path == path)
+          ...[]
+        else if (node.isFolder)
+          WorkspaceNodeDto(
+            type: node.type,
+            name: node.name,
+            path: node.path,
+            children: removeFolder(node.children),
+          )
+        else
+          node,
+    ];
+
+    _workspace = WorkspaceDto(
+      collections: [
+        for (final col in _workspace.collections)
+          CollectionDto(
+            id: col.id,
+            name: col.name,
+            description: col.description,
+            schemaVersion: col.schemaVersion,
+            environments: col.environments,
+            requestTree: removeFolder(col.requestTree),
+          ),
+      ],
+    );
+    return ApiResponseDto(
+      success: true,
+      data: DeleteFolderResponseDto(path: path, workspace: _workspace),
+    );
+  }
+
+  @override
+  Future<ApiResponseDto<DeleteRequestResponseDto>> deleteRequest(
+    String path, {
+    Duration? timeout,
+  }) async {
+    List<WorkspaceNodeDto> removePath(List<WorkspaceNodeDto> nodes) {
+      final result = <WorkspaceNodeDto>[];
+      for (final node in nodes) {
+        if (node.isRequest && node.path == path) {
+          continue;
+        }
+        if (node.isFolder) {
+          result.add(
+            WorkspaceNodeDto(
+              type: node.type,
+              name: node.name,
+              path: node.path,
+              children: removePath(node.children),
+            ),
+          );
+        } else {
+          result.add(node);
+        }
+      }
+      return result;
+    }
+
+    _workspace = WorkspaceDto(
+      collections: [
+        for (final col in _workspace.collections)
+          CollectionDto(
+            id: col.id,
+            name: col.name,
+            description: col.description,
+            schemaVersion: col.schemaVersion,
+            environments: col.environments,
+            requestTree: removePath(col.requestTree),
+          ),
+      ],
+    );
+    return ApiResponseDto(
+      success: true,
+      data: DeleteRequestResponseDto(path: path, workspace: _workspace),
     );
   }
 
@@ -593,5 +952,215 @@ void main() {
     expect(find.text('EN'), findsOneWidget);
     expect(find.text('Collections'), findsOneWidget);
     expect(find.text('Send'), findsOneWidget);
+  });
+
+  testWidgets('edits, renames, and deletes collections and requests', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester);
+
+    // 1. Edit collection (update name + description).
+    await tester.tap(find.byKey(const Key('collection-actions-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('collection-name-input')),
+      'Updated Collection',
+    );
+    await tester.enterText(
+      find.byKey(const Key('collection-description-input')),
+      'Updated collection notes',
+    );
+    await tester.tap(find.byKey(const Key('save-collection-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Updated Collection'), findsOneWidget);
+    expect(find.text('Updated collection notes'), findsOneWidget);
+
+    // 2. Rename collection (preserves existing description).
+    await tester.tap(find.byKey(const Key('collection-actions-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('collection-name-input')),
+      'Mars Core API',
+    );
+    await tester.tap(find.byKey(const Key('save-collection-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mars Core API'), findsOneWidget);
+    expect(find.text('Updated collection notes'), findsOneWidget);
+
+    // 3. Rename request via sidebar action menu and header rename button.
+    await tester.tap(find.text('Get User'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const Key('request-actions-requests/users/get-user.yaml')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('rename-request-input')),
+      'Fetch Profile',
+    );
+    await tester.tap(find.byKey(const Key('confirm-rename-request-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fetch Profile'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('rename-request-header-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('rename-request-input')),
+      'Fetch User v2',
+    );
+    await tester.tap(find.byKey(const Key('confirm-rename-request-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fetch User v2'), findsWidgets);
+
+    // 4. Delete request via sidebar action menu.
+    await tester.tap(
+      find.byKey(const Key('request-actions-requests/users/get-user.yaml')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fetch User v2'), findsNothing);
+
+    // 5. Delete collection and recreate a new collection.
+    await tester.tap(find.byKey(const Key('collection-actions-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mars Core API'), findsNothing);
+    expect(find.byKey(const Key('create-collection-button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('create-collection-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('collection-name-input')),
+      'Fresh Collection',
+    );
+    await tester.tap(find.byKey(const Key('save-collection-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fresh Collection'), findsOneWidget);
+  });
+
+  testWidgets('supports multiple collections, folder CRUD, and new requests in folders', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester);
+
+    // 1. Add a second collection via add-collection-button.
+    await tester.tap(find.byKey(const Key('add-collection-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('collection-name-input')),
+      'Billing API',
+    );
+    await tester.enterText(
+      find.byKey(const Key('collection-description-input')),
+      'Payment endpoints',
+    );
+    await tester.tap(find.byKey(const Key('save-collection-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sample API Collection'), findsOneWidget);
+    expect(find.text('Billing API'), findsOneWidget);
+
+    // 2. Create a folder inside Billing API.
+    await tester.tap(find.byKey(const Key('collection-actions-billing-api')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Folder').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('folder-name-input')),
+      'invoices',
+    );
+    await tester.tap(find.byKey(const Key('save-folder-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('invoices'), findsOneWidget);
+
+    // 3. Create a new request inside that folder.
+    await tester.tap(
+      find.byKey(
+        const Key('folder-actions-collections/billing-api/requests/invoices'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Request').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('create-request-name-input')),
+      'List Invoices',
+    );
+    await tester.enterText(
+      find.byKey(const Key('create-request-url-input')),
+      '{{BASE_URL}}/invoices',
+    );
+    await tester.tap(find.byKey(const Key('confirm-create-request-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('List Invoices'), findsWidgets);
+
+    // 4. Rename the folder.
+    await tester.tap(
+      find.byKey(
+        const Key('folder-actions-collections/billing-api/requests/invoices'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('folder-name-input')),
+      'receipts',
+    );
+    await tester.tap(find.byKey(const Key('save-folder-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('receipts'), findsOneWidget);
+    expect(find.text('invoices'), findsNothing);
+
+    // 5. Delete the folder and the second collection.
+    await tester.tap(
+      find.byKey(
+        const Key('folder-actions-collections/billing-api/requests/receipts'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('receipts'), findsNothing);
+    expect(find.text('List Invoices'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('collection-actions-billing-api')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Billing API'), findsNothing);
+    expect(find.text('Sample API Collection'), findsOneWidget);
   });
 }

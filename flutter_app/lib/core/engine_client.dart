@@ -115,6 +115,99 @@ class EngineClient {
     return _decodeEnvelope(json, SaveRequestResponseDto.fromJson);
   }
 
+  Future<ApiResponseDto<DeleteRequestResponseDto>> deleteRequest(
+    String path, {
+    Duration? timeout,
+  }) async {
+    final encodedPath = Uri.encodeQueryComponent(path);
+    final json = await _request(
+      'DELETE',
+      '/api/requests?path=$encodedPath',
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, DeleteRequestResponseDto.fromJson);
+  }
+
+  Future<ApiResponseDto<CreateCollectionResponseDto>> createCollection(
+    SaveCollectionPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final json = await _request(
+      'POST',
+      '/api/collections',
+      body: payload.toJson(),
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, CreateCollectionResponseDto.fromJson);
+  }
+
+  Future<ApiResponseDto<SaveCollectionResponseDto>> saveCollection(
+    SaveCollectionPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final json = await _request(
+      'PUT',
+      '/api/collection',
+      body: payload.toJson(),
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, SaveCollectionResponseDto.fromJson);
+  }
+
+  Future<ApiResponseDto<DeleteCollectionResponseDto>> deleteCollection({
+    String? id,
+    Duration? timeout,
+  }) async {
+    final path = id != null && id.isNotEmpty
+        ? '/api/collection?id=${Uri.encodeQueryComponent(id)}'
+        : '/api/collection';
+    final json = await _request(
+      'DELETE',
+      path,
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, DeleteCollectionResponseDto.fromJson);
+  }
+
+  Future<ApiResponseDto<CreateFolderResponseDto>> createFolder(
+    CreateFolderPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final json = await _request(
+      'POST',
+      '/api/folders',
+      body: payload.toJson(),
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, CreateFolderResponseDto.fromJson);
+  }
+
+  Future<ApiResponseDto<RenameFolderResponseDto>> renameFolder(
+    RenameFolderPayloadDto payload, {
+    Duration? timeout,
+  }) async {
+    final json = await _request(
+      'PUT',
+      '/api/folders',
+      body: payload.toJson(),
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, RenameFolderResponseDto.fromJson);
+  }
+
+  Future<ApiResponseDto<DeleteFolderResponseDto>> deleteFolder(
+    String path, {
+    Duration? timeout,
+  }) async {
+    final encodedPath = Uri.encodeQueryComponent(path);
+    final json = await _request(
+      'DELETE',
+      '/api/folders?path=$encodedPath',
+      timeout: timeout,
+    );
+    return _decodeEnvelope(json, DeleteFolderResponseDto.fromJson);
+  }
+
   Future<ApiResponseDto<EnvironmentDto>> environment(
     String name, {
     Duration? timeout,

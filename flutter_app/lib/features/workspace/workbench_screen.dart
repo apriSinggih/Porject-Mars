@@ -12,6 +12,7 @@ import '../request_editor/request_builder_panel.dart';
 import '../request_editor/request_draft.dart';
 import '../response_viewer/response_viewer_panel.dart';
 import 'execution_history.dart';
+import 'workspace_dialogs.dart';
 import 'workspace_panel.dart';
 
 class WorkbenchScreen extends StatefulWidget {
@@ -313,7 +314,12 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
 
     setState(() => _isSavingRequest = true);
     try {
+      final defaultCollectionId =
+          _selectedRequestPath == null && _collections.isNotEmpty
+          ? _collections.first.id
+          : null;
       final payload = SaveRequestPayloadDto(
+        collectionId: defaultCollectionId,
         path: _selectedRequestPath,
         request: _draft.toRequestDto(),
       );
@@ -377,6 +383,373 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
       preserveDirtyEdits: true,
     );
     _showSnackBar('Saved environment to ${saved.path}');
+  }
+
+  Future<void> _openCollectionEditor({
+    CollectionDto? collection,
+    bool renameOnly = false,
+  }) async {
+    final isNew = collection == null;
+    final l10n = AppStrings.of(_language);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: CollectionEditorDialog(
+          initialName: collection?.name ?? '',
+          initialDescription: collection?.description ?? '',
+          isNew: isNew,
+          renameOnly: renameOnly,
+          onSave: (name, description) async {
+            final payload = SaveCollectionPayloadDto(
+              id: collection?.id ?? '',
+              name: name,
+              description: renameOnly
+                  ? (collection?.description ?? '')
+                  : description,
+              schemaVersion: collection?.schemaVersion.isNotEmpty == true
+                  ? collection!.schemaVersion
+                  : '1',
+            );
+            final workspace = isNew
+                ? (await widget.client.createCollection(payload)).data!.workspace
+                : (await widget.client.saveCollection(payload)).data!.workspace;
+            if (!mounted) return;
+            _applyWorkspace(workspace, preserveDirtyEdits: true);
+          },
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    _showSnackBar(
+      isNew ? l10n.collectionCreatedMessage : l10n.collectionSavedMessage,
+    );
+  }
+
+  Future<void> _confirmDeleteCollection(CollectionDto collection) async {
+    final l10n = AppStrings.of(_language);
+    final prefix = collection.id.isEmpty
+        ? 'requests/'
+        : 'collections/${collection.id}/requests/';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: ConfirmDeleteDialog(
+          title: l10n.deleteCollectionTitle,
+          message: l10n.deleteCollectionConfirm,
+          targetLabel: collection.name,
+          onConfirm: () async {
+            final response = await widget.client.deleteCollection(
+              id: collection.id,
+            );
+            if (!mounted) return;
+            _dirtyDraftsByPath.removeWhere((p, _) => p.startsWith(prefix));
+            final clearingSelection =
+                _selectedRequestPath != null &&
+                _selectedRequestPath!.startsWith(prefix);
+            if (clearingSelection) {
+              const emptyDraft = RequestDraft(method: 'GET', url: '');
+              setState(() {
+                _selectedRequestPath = null;
+                _selectedHistoryId = null;
+                _baselineDraft = emptyDraft;
+                _draft = emptyDraft;
+                _response = null;
+                _executeError = null;
+              });
+            }
+            _applyWorkspace(
+              response.data!.workspace,
+              selectRequestPath: clearingSelection ? null : _selectedRequestPath,
+              preserveDirtyEdits: true,
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    _showSnackBar(l10n.collectionDeletedMessage);
+  }
+
+  String _collectionIdFromPath(String path) {
+    if (path.startsWith('collections/')) {
+      final parts = path.split('/');
+      if (parts.length >= 2) return parts[1];
+    }
+    return '';
+  }
+
+  Future<void> _openCreateFolder({
+    String collectionId = '',
+    String? parentPath,
+  }) async {
+    final l10n = AppStrings.of(_language);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: FolderEditorDialog(
+          initialName: '',
+          isNew: true,
+          onSave: (name) async {
+            final response = await widget.client.createFolder(
+              CreateFolderPayloadDto(
+                collectionId: collectionId,
+                parentPath: parentPath,
+                name: name,
+              ),
+            );
+            if (!mounted) return;
+            _applyWorkspace(response.data!.workspace, preserveDirtyEdits: true);
+          },
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    _showSnackBar(l10n.folderCreatedMessage);
+  }
+
+  Future<void> _openRenameFolder(WorkspaceNodeDto folder) async {
+    final l10n = AppStrings.of(_language);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: FolderEditorDialog(
+          initialName: folder.name,
+          isNew: false,
+          onSave: (newName) async {
+            final response = await widget.client.renameFolder(
+              RenameFolderPayloadDto(path: folder.path, newName: newName),
+            );
+            if (!mounted) return;
+            final result = response.data!;
+            final oldPrefix = '${result.oldPath}/';
+            final newPrefix = '${result.path}/';
+
+            final remappedDirty = <String, RequestDraft>{};
+            for (final entry in _dirtyDraftsByPath.entries) {
+              if (entry.key.startsWith(oldPrefix)) {
+                remappedDirty['$newPrefix${entry.key.substring(oldPrefix.length)}'] =
+                    entry.value;
+              } else {
+                remappedDirty[entry.key] = entry.value;
+              }
+            }
+            _dirtyDraftsByPath
+              ..clear()
+              ..addAll(remappedDirty);
+
+            var nextSelection = _selectedRequestPath;
+            if (nextSelection != null && nextSelection.startsWith(oldPrefix)) {
+              nextSelection =
+                  '$newPrefix${nextSelection.substring(oldPrefix.length)}';
+            }
+
+            _applyWorkspace(
+              result.workspace,
+              selectRequestPath: nextSelection,
+              preserveDirtyEdits: true,
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    _showSnackBar(l10n.folderRenamedMessage);
+  }
+
+  Future<void> _confirmDeleteFolder(WorkspaceNodeDto folder) async {
+    final l10n = AppStrings.of(_language);
+    final folderPrefix = '${folder.path}/';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: ConfirmDeleteDialog(
+          title: l10n.deleteFolderTitle,
+          message: l10n.deleteFolderConfirm,
+          targetLabel: folder.path,
+          onConfirm: () async {
+            final response = await widget.client.deleteFolder(folder.path);
+            if (!mounted) return;
+            _dirtyDraftsByPath.removeWhere(
+              (key, _) => key.startsWith(folderPrefix),
+            );
+            final deletingSelected =
+                _selectedRequestPath != null &&
+                _selectedRequestPath!.startsWith(folderPrefix);
+            if (deletingSelected) {
+              const emptyDraft = RequestDraft(method: 'GET', url: '');
+              setState(() {
+                _selectedRequestPath = null;
+                _selectedHistoryId = null;
+                _baselineDraft = emptyDraft;
+                _draft = emptyDraft;
+                _response = null;
+                _executeError = null;
+              });
+            }
+            _applyWorkspace(
+              response.data!.workspace,
+              selectRequestPath: deletingSelected ? null : _selectedRequestPath,
+              preserveDirtyEdits: true,
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    _showSnackBar(l10n.folderDeletedMessage);
+  }
+
+  Future<void> _openCreateRequest({
+    String collectionId = '',
+    String? folderPath,
+    required String targetLabel,
+  }) async {
+    final l10n = AppStrings.of(_language);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: CreateRequestDialog(
+          targetLabel: targetLabel,
+          onSave: (name, method, url) async {
+            final response = await widget.client.saveRequest(
+              SaveRequestPayloadDto(
+                collectionId: collectionId,
+                folderPath: folderPath,
+                request: RequestDto(name: name, method: method, url: url),
+              ),
+            );
+            if (!mounted) return;
+            final result = response.data!;
+            _applyWorkspace(
+              result.workspace,
+              selectRequestPath: result.path,
+              preserveDirtyEdits: false,
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    _showSnackBar(l10n.requestCreatedMessage);
+  }
+
+  Future<void> _renameRequestNode(WorkspaceNodeDto node) async {
+    final l10n = AppStrings.of(_language);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: RenameRequestDialog(
+          initialName: node.name,
+          onSave: (newName) async {
+            final baseRequest =
+                node.request ?? RequestDraft.fromWorkspaceNode(node).toRequestDto();
+            final updatedRequest = baseRequest.copyWith(name: newName);
+            final response = await widget.client.saveRequest(
+              SaveRequestPayloadDto(
+                path: node.path,
+                request: updatedRequest,
+              ),
+            );
+            if (!mounted) return;
+            if (_dirtyDraftsByPath.containsKey(node.path)) {
+              _dirtyDraftsByPath[node.path] =
+                  _dirtyDraftsByPath[node.path]!.copyWith(name: newName);
+            }
+            _applyWorkspace(
+              response.data!.workspace,
+              selectRequestPath: _selectedRequestPath ?? response.data!.path,
+              preserveDirtyEdits: true,
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    _showSnackBar(l10n.requestRenamedMessage);
+  }
+
+  Future<void> _renameActiveRequest() async {
+    final selectedPath = _selectedRequestPath;
+    if (selectedPath != null) {
+      final node = _findNodeByPath(_collections, selectedPath);
+      if (node != null) {
+        await _renameRequestNode(node);
+        return;
+      }
+    }
+
+    final l10n = AppStrings.of(_language);
+    final renamed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: RenameRequestDialog(
+          initialName: _draft.name ?? '',
+          onSave: (newName) async {
+            setState(() {
+              _draft = _draft.copyWith(name: newName);
+            });
+          },
+        ),
+      ),
+    );
+    if (!mounted || renamed != true) return;
+    _showSnackBar(l10n.requestRenamedMessage);
+  }
+
+  Future<void> _confirmDeleteRequest(WorkspaceNodeDto node) async {
+    final l10n = AppStrings.of(_language);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppLanguageScope(
+        language: _language,
+        strings: l10n,
+        child: ConfirmDeleteDialog(
+          title: l10n.deleteRequestTitle,
+          message: l10n.deleteRequestConfirm,
+          targetLabel: '${node.name} (${node.path})',
+          onConfirm: () async {
+            final response = await widget.client.deleteRequest(node.path);
+            if (!mounted) return;
+            _dirtyDraftsByPath.remove(node.path);
+            final deletingSelected = _selectedRequestPath == node.path;
+            if (deletingSelected) {
+              const emptyDraft = RequestDraft(method: 'GET', url: '');
+              setState(() {
+                _selectedRequestPath = null;
+                _selectedHistoryId = null;
+                _baselineDraft = emptyDraft;
+                _draft = emptyDraft;
+                _response = null;
+                _executeError = null;
+              });
+            }
+            _applyWorkspace(
+              response.data!.workspace,
+              selectRequestPath: deletingSelected ? null : _selectedRequestPath,
+              preserveDirtyEdits: true,
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    _showSnackBar(l10n.requestDeletedMessage);
   }
 
   Future<void> _sendRequest() async {
@@ -513,6 +886,31 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                   onNewRequest: _startNewRequest,
                   onSelectHistory: _selectHistoryEntry,
                   onClearHistory: _clearHistory,
+                  onCreateCollection: () => _openCollectionEditor(),
+                  onEditCollection: (col) =>
+                      _openCollectionEditor(collection: col),
+                  onRenameCollection: (col) =>
+                      _openCollectionEditor(collection: col, renameOnly: true),
+                  onDeleteCollection: _confirmDeleteCollection,
+                  onCreateFolderInCollection: (col) =>
+                      _openCreateFolder(collectionId: col.id),
+                  onCreateRequestInCollection: (col) => _openCreateRequest(
+                    collectionId: col.id,
+                    targetLabel: col.name,
+                  ),
+                  onCreateFolderInFolder: (folder) => _openCreateFolder(
+                    collectionId: _collectionIdFromPath(folder.path),
+                    parentPath: folder.path,
+                  ),
+                  onCreateRequestInFolder: (folder) => _openCreateRequest(
+                    collectionId: _collectionIdFromPath(folder.path),
+                    folderPath: folder.path,
+                    targetLabel: folder.name,
+                  ),
+                  onRenameFolder: _openRenameFolder,
+                  onDeleteFolder: _confirmDeleteFolder,
+                  onRenameRequest: _renameRequestNode,
+                  onDeleteRequest: _confirmDeleteRequest,
                 ),
               ),
             ),
@@ -588,6 +986,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                               onChanged: _updateDraft,
                               onSend: _sendRequest,
                               onSave: _saveCurrentRequest,
+                              onRename: _renameActiveRequest,
                             ),
                           ),
                         ),
