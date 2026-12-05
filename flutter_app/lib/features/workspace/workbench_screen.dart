@@ -387,7 +387,6 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
 
   Future<void> _openCollectionEditor({
     CollectionDto? collection,
-    bool renameOnly = false,
   }) async {
     final isNew = collection == null;
     final l10n = AppStrings.of(_language);
@@ -400,14 +399,11 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
           initialName: collection?.name ?? '',
           initialDescription: collection?.description ?? '',
           isNew: isNew,
-          renameOnly: renameOnly,
           onSave: (name, description) async {
             final payload = SaveCollectionPayloadDto(
               id: collection?.id ?? '',
               name: name,
-              description: renameOnly
-                  ? (collection?.description ?? '')
-                  : description,
+              description: description,
               schemaVersion: collection?.schemaVersion.isNotEmpty == true
                   ? collection!.schemaVersion
                   : '1',
@@ -889,8 +885,6 @@ class _WorkbenchScreenState extends State<WorkbenchScreen> {
                   onCreateCollection: () => _openCollectionEditor(),
                   onEditCollection: (col) =>
                       _openCollectionEditor(collection: col),
-                  onRenameCollection: (col) =>
-                      _openCollectionEditor(collection: col, renameOnly: true),
                   onDeleteCollection: _confirmDeleteCollection,
                   onCreateFolderInCollection: (col) =>
                       _openCreateFolder(collectionId: col.id),

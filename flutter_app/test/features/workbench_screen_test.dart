@@ -959,15 +959,16 @@ void main() {
   ) async {
     await pumpWorkbench(tester);
 
-    // 1. Edit collection (update name + description).
+    // 1. Verify collection menu has Edit (no Rename) and update name + description.
     await tester.tap(find.byKey(const Key('collection-actions-button')));
     await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsNothing);
     await tester.tap(find.text('Edit').last);
     await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const Key('collection-name-input')),
-      'Updated Collection',
+      'Mars Core API',
     );
     await tester.enterText(
       find.byKey(const Key('collection-description-input')),
@@ -976,26 +977,10 @@ void main() {
     await tester.tap(find.byKey(const Key('save-collection-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Updated Collection'), findsOneWidget);
-    expect(find.text('Updated collection notes'), findsOneWidget);
-
-    // 2. Rename collection (preserves existing description).
-    await tester.tap(find.byKey(const Key('collection-actions-button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename').last);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byKey(const Key('collection-name-input')),
-      'Mars Core API',
-    );
-    await tester.tap(find.byKey(const Key('save-collection-button')));
-    await tester.pumpAndSettle();
-
     expect(find.text('Mars Core API'), findsOneWidget);
     expect(find.text('Updated collection notes'), findsOneWidget);
 
-    // 3. Rename request via sidebar action menu and header rename button.
+    // 2. Rename request via sidebar action menu and header rename button.
     await tester.tap(find.text('Get User'));
     await tester.pumpAndSettle();
 
@@ -1162,5 +1147,35 @@ void main() {
 
     expect(find.text('Billing API'), findsNothing);
     expect(find.text('Sample API Collection'), findsOneWidget);
+  });
+
+  testWidgets('collapses and expands collection contents when header is tapped', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester);
+
+    expect(find.text('Sample API Collection'), findsOneWidget);
+    expect(find.text('auth'), findsOneWidget);
+    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('users'), findsOneWidget);
+    expect(find.text('Get User'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('collection-header-toggle')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sample API Collection'), findsOneWidget);
+    expect(find.text('auth'), findsNothing);
+    expect(find.text('Login'), findsNothing);
+    expect(find.text('users'), findsNothing);
+    expect(find.text('Get User'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('collection-header-toggle')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sample API Collection'), findsOneWidget);
+    expect(find.text('auth'), findsOneWidget);
+    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('users'), findsOneWidget);
+    expect(find.text('Get User'), findsOneWidget);
   });
 }

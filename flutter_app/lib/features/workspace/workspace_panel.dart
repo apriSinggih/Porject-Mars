@@ -29,7 +29,6 @@ class WorkspacePanel extends StatefulWidget {
     required this.onClearHistory,
     this.onCreateCollection,
     this.onEditCollection,
-    this.onRenameCollection,
     this.onDeleteCollection,
     this.onCreateFolderInCollection,
     this.onCreateRequestInCollection,
@@ -59,7 +58,6 @@ class WorkspacePanel extends StatefulWidget {
   final VoidCallback onClearHistory;
   final VoidCallback? onCreateCollection;
   final ValueChanged<CollectionDto>? onEditCollection;
-  final ValueChanged<CollectionDto>? onRenameCollection;
   final ValueChanged<CollectionDto>? onDeleteCollection;
   final ValueChanged<CollectionDto>? onCreateFolderInCollection;
   final ValueChanged<CollectionDto>? onCreateRequestInCollection;
@@ -78,6 +76,7 @@ class _WorkspacePanelState extends State<WorkspacePanel>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final Set<String> _collapsedFolders = <String>{};
+  final Set<String> _collapsedCollections = <String>{};
 
   @override
   void initState() {
@@ -97,6 +96,19 @@ class _WorkspacePanelState extends State<WorkspacePanel>
         _collapsedFolders.remove(path);
       } else {
         _collapsedFolders.add(path);
+      }
+    });
+  }
+
+  String _collectionKey(CollectionDto collection) =>
+      collection.id.isEmpty ? '__root__' : collection.id;
+
+  void _toggleCollection(String key) {
+    setState(() {
+      if (_collapsedCollections.contains(key)) {
+        _collapsedCollections.remove(key);
+      } else {
+        _collapsedCollections.add(key);
       }
     });
   }
@@ -414,47 +426,57 @@ class _WorkspacePanelState extends State<WorkspacePanel>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
             children: [
-              for (final collection in widget.collections) ...[
-                _CollectionHeader(
-                  collection: collection,
-                  onAddRequest: widget.onCreateRequestInCollection == null
-                      ? null
-                      : () => widget.onCreateRequestInCollection!(collection),
-                  onAddFolder: widget.onCreateFolderInCollection == null
-                      ? null
-                      : () => widget.onCreateFolderInCollection!(collection),
-                  onEdit: widget.onEditCollection == null
-                      ? null
-                      : () => widget.onEditCollection!(collection),
-                  onRename: widget.onRenameCollection == null
-                      ? null
-                      : () => widget.onRenameCollection!(collection),
-                  onDelete: widget.onDeleteCollection == null
-                      ? null
-                      : () => widget.onDeleteCollection!(collection),
-                ),
-                if (collection.requestTree.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    child: Text(
-                      'No requests in this collection.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else
-                  for (final node in collection.requestTree)
-                    ..._buildTreeNodes(context, node, depth: 0),
-              ],
+              for (final collection in widget.collections)
+                ..._buildCollectionSection(context, collection),
             ],
           ),
         ),
       ],
     );
+  }
+
+  List<Widget> _buildCollectionSection(
+    BuildContext context,
+    CollectionDto collection,
+  ) {
+    final theme = Theme.of(context);
+    final collectionKey = _collectionKey(collection);
+    final isExpanded = !_collapsedCollections.contains(collectionKey);
+
+    return [
+      _CollectionHeader(
+        collection: collection,
+        isExpanded: isExpanded,
+        onToggle: () => _toggleCollection(collectionKey),
+        onAddRequest: widget.onCreateRequestInCollection == null
+            ? null
+            : () => widget.onCreateRequestInCollection!(collection),
+        onAddFolder: widget.onCreateFolderInCollection == null
+            ? null
+            : () => widget.onCreateFolderInCollection!(collection),
+        onEdit: widget.onEditCollection == null
+            ? null
+            : () => widget.onEditCollection!(collection),
+        onDelete: widget.onDeleteCollection == null
+            ? null
+            : () => widget.onDeleteCollection!(collection),
+      ),
+      if (isExpanded) ...[
+        if (collection.requestTree.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Text(
+              'No requests in this collection.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final node in collection.requestTree)
+            ..._buildTreeNodes(context, node, depth: 0),
+      ],
+    ];
   }
 
   List<Widget> _buildTreeNodes(
@@ -509,75 +531,120 @@ class _WorkspacePanelState extends State<WorkspacePanel>
   }
 }
 
-class _CollectionHeader extends StatelessWidget {
+class _CollectionHeader extends StatefulWidget {
   const _CollectionHeader({
     required this.collection,
+    required this.isExpanded,
+    required this.onToggle,
     this.onAddRequest,
     this.onAddFolder,
     this.onEdit,
-    this.onRename,
     this.onDelete,
   });
 
   final CollectionDto collection;
+  final bool isExpanded;
+  final VoidCallback onToggle;
   final VoidCallback? onAddRequest;
   final VoidCallback? onAddFolder;
   final VoidCallback? onEdit;
-  final VoidCallback? onRename;
   final VoidCallback? onDelete;
+
+  @override
+  State<_CollectionHeader> createState() => _CollectionHeaderState();
+}
+
+class _CollectionHeaderState extends State<_CollectionHeader> {
+  bool _isHovered = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final clay = context.clay;
     final l10n = context.l10n;
+    final isDark = theme.brightness == Brightness.dark;
+    final collection = widget.collection;
+    final onAddRequest = widget.onAddRequest;
+    final onAddFolder = widget.onAddFolder;
+    final onEdit = widget.onEdit;
+    final onDelete = widget.onDelete;
     final hasActions =
         onAddRequest != null ||
         onAddFolder != null ||
         onEdit != null ||
-        onRename != null ||
         onDelete != null;
     final actionsKey = collection.id.isEmpty
         ? const Key('collection-actions-button')
         : Key('collection-actions-${collection.id}');
+    final toggleKey = collection.id.isEmpty
+        ? const Key('collection-header-toggle')
+        : Key('collection-header-toggle-${collection.id}');
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.folder_special_outlined,
-                size: 16,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  collection.name.isEmpty
-                      ? 'Untitled Collection'
-                      : collection.name,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (hasActions)
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: PopupMenuButton<String>(
-                    key: actionsKey,
-                    tooltip: l10n.moreActionsTooltip,
-                    padding: EdgeInsets.zero,
-                    iconSize: 17,
-                    icon: Icon(
-                      Icons.more_horiz,
-                      size: 17,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+      padding: const EdgeInsets.fromLTRB(2, 1, 2, 2),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          decoration: BoxDecoration(
+            color: _isHovered
+                ? clay.royalBlue.withValues(alpha: isDark ? 0.14 : 0.08)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: toggleKey,
+              onTap: widget.onToggle,
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 3, 6, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          widget.isExpanded
+                              ? Icons.keyboard_arrow_down
+                              : Icons.keyboard_arrow_right,
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.folder_special_outlined,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            collection.name.isEmpty
+                                ? 'Untitled Collection'
+                                : collection.name,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (hasActions)
+                          SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: PopupMenuButton<String>(
+                              key: actionsKey,
+                              tooltip: l10n.moreActionsTooltip,
+                              padding: EdgeInsets.zero,
+                              iconSize: 17,
+                              icon: Icon(
+                                Icons.more_horiz,
+                                size: 17,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                     onSelected: (value) {
                       switch (value) {
                         case 'add_request':
@@ -586,8 +653,6 @@ class _CollectionHeader extends StatelessWidget {
                           onAddFolder?.call();
                         case 'edit':
                           onEdit?.call();
-                        case 'rename':
-                          onRename?.call();
                         case 'delete':
                           onDelete?.call();
                       }
@@ -629,20 +694,6 @@ class _CollectionHeader extends StatelessWidget {
                             ],
                           ),
                         ),
-                      if (onRename != null)
-                        PopupMenuItem<String>(
-                          value: 'rename',
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.drive_file_rename_outline,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(l10n.renameAction),
-                            ],
-                          ),
-                        ),
                       if (onDelete != null)
                         PopupMenuItem<String>(
                           value: 'delete',
@@ -666,19 +717,24 @@ class _CollectionHeader extends StatelessWidget {
                 ),
             ],
           ),
-          if (collection.description.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 22, top: 2),
-              child: Text(
-                collection.description,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                    if (collection.description.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 40, top: 2),
+                        child: Text(
+                          collection.description,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -994,8 +1050,6 @@ class _RequestTileState extends State<_RequestTile> {
                       ),
                       onSelected: (value) {
                         switch (value) {
-                          case 'edit':
-                            widget.onTap();
                           case 'rename':
                             widget.onRename?.call();
                           case 'delete':
@@ -1005,16 +1059,6 @@ class _RequestTileState extends State<_RequestTile> {
                       itemBuilder: (context) {
                         final l10n = context.l10n;
                         return [
-                          PopupMenuItem<String>(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.edit_outlined, size: 16),
-                                const SizedBox(width: 8),
-                                Text(l10n.editAction),
-                              ],
-                            ),
-                          ),
                           if (widget.onRename != null)
                             PopupMenuItem<String>(
                               value: 'rename',
