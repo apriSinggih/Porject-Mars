@@ -21,3 +21,6 @@ its parent process exits.
 Linux desktop scaffold and modular Dart source live in `flutter_app/`. Run it
 with `cd flutter_app && flutter run -d linux`; see [flutter_app/README.md](./flutter_app/README.md)
 for the source layout and Linux build command.
+
+To register the application icon and name in the Linux taskbar/launcher
+(`io.github.aprisinggih.mars.desktop`), run `./scripts/install_desktop_entry.sh`.

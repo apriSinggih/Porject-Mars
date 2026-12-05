@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'core/engine_client.dart';
 import 'core/engine_config.dart';
 import 'core/engine_process.dart';
+import 'core/window_chrome.dart';
 import 'features/workspace/workbench_screen.dart';
 import 'shared/theme/app_theme.dart';
+import 'shared/widgets/mars_logo.dart';
 import 'shared/widgets/surface_panel.dart';
 
 void main() {
@@ -32,6 +34,7 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(WindowChrome.setDarkTheme(_themeMode == ThemeMode.dark));
     unawaited(_startEngine());
   }
 
@@ -107,12 +110,13 @@ class _MarsAppState extends State<MarsApp> with WidgetsBindingObserver {
       _themeMode =
           _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     });
+    unawaited(WindowChrome.setDarkTheme(_themeMode == ThemeMode.dark));
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Mars API',
+      title: 'Mars — API Client',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
@@ -162,42 +166,28 @@ class _EngineStartupScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppPalette.royalBlue,
-                          borderRadius: BorderRadius.circular(11),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppPalette.royalBlue.withValues(alpha: 0.35),
-                              offset: const Offset(0, 3),
-                              blurRadius: 8,
+                      const MarsLogo(size: 38),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Mars',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
                             ),
-                          ],
-                        ),
-                        child: const Text(
-                          'MARS',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'monospace',
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                            letterSpacing: 1.0,
                           ),
-                        ),
+                          Text(
+                            'Local API Client',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Local API Client',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
+                  ),
                     const SizedBox(height: 20),
                     Row(
                       children: [
